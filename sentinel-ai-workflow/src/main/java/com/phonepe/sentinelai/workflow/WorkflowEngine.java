@@ -34,6 +34,8 @@ import com.phonepe.sentinelai.workflow.agent.sentinel.tools.factory.HttpToolFact
 import com.phonepe.sentinelai.workflow.agent.sentinel.tools.factory.ToolBoxBuilder;
 import com.phonepe.sentinelai.workflow.agent.sentinel.tools.factory.ToolFactoryRegistry;
 import com.phonepe.sentinelai.workflow.engine.agent.AgentFactory;
+import com.phonepe.sentinelai.workflow.engine.event.WorkflowEvent;
+import com.phonepe.sentinelai.workflow.engine.event.WorkflowEventBus;
 import com.phonepe.sentinelai.workflow.engine.expression.BooleanEvaluatorRegistry;
 import com.phonepe.sentinelai.workflow.engine.expression.BooleanExpressionEvaluator;
 import com.phonepe.sentinelai.workflow.engine.expression.HopeLangEvaluator;
@@ -42,7 +44,6 @@ import com.phonepe.sentinelai.workflow.engine.http.HttpCallExecutor;
 import com.phonepe.sentinelai.workflow.engine.http.HttpRequestExecutor;
 import com.phonepe.sentinelai.workflow.engine.http.OkHttpCallExecutor;
 import com.phonepe.sentinelai.workflow.engine.http.ServiceUrlResolver;
-import com.phonepe.sentinelai.workflow.engine.listener.WorkflowExecutionListener;
 import com.phonepe.sentinelai.workflow.engine.node.executors.AgentNodeExecutor;
 import com.phonepe.sentinelai.workflow.engine.node.executors.CustomNodeExecutor;
 import com.phonepe.sentinelai.workflow.engine.node.executors.CustomNodeHandler;
@@ -58,6 +59,8 @@ import com.phonepe.sentinelai.workflow.engine.template.TemplateResolverRegistry;
 import com.phonepe.sentinelai.workflow.engine.template.handlebars.HandleBarsService;
 import com.phonepe.sentinelai.workflow.graph.WorkflowGraphEngine;
 import com.phonepe.sentinelai.workflow.graph.WorkflowGraphValidator;
+import com.phonepe.sentinelai.workflow.graph.traversal.BfsTraversalStrategy;
+import com.phonepe.sentinelai.workflow.graph.traversal.TraversalStrategy;
 import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import okhttp3.OkHttpClient;
@@ -67,6 +70,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Fluent builder that wires the workflow engine without any DI container. Mirrors the embeddable,
@@ -75,7 +79,7 @@ import java.util.Set;
  * <pre>{@code
  * var engine = WorkflowEngine.builder(objectMapper)
  *         .addCustomNodeHandler(new SlackNotifyHandler())
- *         .addListener(new MetricsListener())
+ *         .addEventConsumer(new MetricsConsumer())
  *         .agentFactory(new SentinelAgentFactory(...))
  *         .serviceUrlResolver(new MyDiscoveryResolver())
  *         .build();
@@ -96,10 +100,11 @@ public final class WorkflowEngine {
         private HttpCallExecutor httpCallExecutor;
         private ServiceUrlResolver serviceUrlResolver;
         private ObjectMapper objectMapper;
+        private TraversalStrategy traversalStrategy;
         private final List<NodeExecutor> nodeExecutors = new ArrayList<>();
         private final List<CustomNodeHandler> customNodeHandlers = new ArrayList<>();
         private final List<CustomToolHandler> customToolHandlers = new ArrayList<>();
-        private final List<WorkflowExecutionListener> listeners = new ArrayList<>();
+        private final List<Consumer<WorkflowEvent>> eventConsumers = new ArrayList<>();
         private final List<TemplateResolver> templateResolvers = new ArrayList<>();
         private final List<BooleanExpressionEvaluator> expressionEvaluators = new ArrayList<>();
 
@@ -108,13 +113,18 @@ public final class WorkflowEngine {
             return this;
         }
 
-        public Builder addExpressionEvaluator(final BooleanExpressionEvaluator evaluator) {
-            this.expressionEvaluators.add(evaluator);
+        /**
+         * Register a consumer for {@link WorkflowEvent}s. Consumers are invoked synchronously, in
+         * registration order, on the {@link WorkflowEventBus}. Use for persistence, metrics, tracing,
+         * or event streaming.
+         */
+        public Builder addEventConsumer(final Consumer<WorkflowEvent> consumer) {
+            this.eventConsumers.add(consumer);
             return this;
         }
 
-        public Builder addListener(final WorkflowExecutionListener listener) {
-            this.listeners.add(listener);
+        public Builder addExpressionEvaluator(final BooleanExpressionEvaluator evaluator) {
+            this.expressionEvaluators.add(evaluator);
             return this;
         }
 
@@ -168,10 +178,17 @@ public final class WorkflowEngine {
             executors.add(new CustomNodeExecutor(customNodeHandlers));
             final var nodeExecutorRegistry = new NodeExecutorRegistry(executors);
 
+            final var resolvedTraversalStrategy = Objects.requireNonNullElseGet(traversalStrategy,
+                                                                                BfsTraversalStrategy::new);
+
+            final var eventBus = new WorkflowEventBus();
+            eventConsumers.forEach(eventBus::connect);
+
             return new WorkflowGraphEngine(nodeExecutorRegistry,
                                            new WorkflowGraphValidator(),
                                            booleanEvaluatorRegistry,
-                                           new HashSet<>(listeners));
+                                           eventBus,
+                                           resolvedTraversalStrategy);
         }
 
         public Builder httpCallExecutor(final HttpCallExecutor httpCallExecutor) {
@@ -191,6 +208,16 @@ public final class WorkflowEngine {
 
         public Builder serviceUrlResolver(final ServiceUrlResolver serviceUrlResolver) {
             this.serviceUrlResolver = serviceUrlResolver;
+            return this;
+        }
+
+        /**
+         * Override the graph-traversal algorithm. Defaults to {@link BfsTraversalStrategy} (bounded BFS
+         * with loop caps and pause/resume). Supply a custom {@link TraversalStrategy} to change how the
+         * engine walks the graph without modifying the engine itself.
+         */
+        public Builder traversalStrategy(final TraversalStrategy traversalStrategy) {
+            this.traversalStrategy = traversalStrategy;
             return this;
         }
 

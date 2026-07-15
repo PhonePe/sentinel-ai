@@ -24,6 +24,7 @@ import org.apache.commons.lang3.StringUtils;
 import com.phonepe.sentinelai.workflow.errors.WorkflowErrorType;
 import com.phonepe.sentinelai.workflow.errors.WorkflowException;
 import com.phonepe.sentinelai.workflow.models.edge.ConditionExpression;
+import com.phonepe.sentinelai.workflow.models.edge.WorkflowEdge;
 import com.phonepe.sentinelai.workflow.models.expression.ExpressionLanguage;
 import com.phonepe.sentinelai.workflow.models.graph.WorkflowGraph;
 import com.phonepe.sentinelai.workflow.models.node.WorkflowNode;
@@ -31,7 +32,10 @@ import com.phonepe.sentinelai.workflow.models.node.WorkflowNode;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -69,6 +73,58 @@ public class WorkflowGraphValidator {
         validateNodes(template);
         validateEdges(template);
         validateEntryNode(template);
+        validateBackEdges(template);
+    }
+
+    private void dfsBackEdges(final String nodeId,
+                              final Map<String, List<WorkflowEdge>> adjacency,
+                              final Set<String> visited,
+                              final Set<String> ancestors) {
+        visited.add(nodeId);
+        ancestors.add(nodeId);
+
+        for (final var edge : adjacency.getOrDefault(nodeId, List.of())) {
+            final var target = edge.getToNodeId();
+            if (ancestors.contains(target)) {
+                // Back-edge: must declare a positive maxIterations cap...
+                if (Objects.isNull(edge.getMaxIterations()) || edge.getMaxIterations() <= 0) {
+                    throw WorkflowException.raise(WorkflowErrorType.VALIDATION_FAILURE,
+                                                  "Back-edge from " + edge.getFromNodeId() + " to " + target
+                                                          + " must declare maxIterations > 0");
+                }
+                // ...and a stable id, used as the loop iteration-count key.
+                if (StringUtils.isBlank(edge.getId())) {
+                    throw WorkflowException.raise(WorkflowErrorType.VALIDATION_FAILURE,
+                                                  "Back-edge from " + edge.getFromNodeId() + " to " + target
+                                                          + " must declare a non-blank id for loop tracking");
+                }
+            }
+            else if (!visited.contains(target)) {
+                dfsBackEdges(target, adjacency, visited, ancestors);
+            }
+        }
+
+        ancestors.remove(nodeId);
+    }
+
+    /**
+     * Detect back-edges via DFS from the entry node and enforce that each declares
+     * {@code maxIterations > 0}. A back-edge is any edge whose target is an ancestor of its source in
+     * the DFS tree (i.e., it closes a cycle). Strict mode: back-edges without a positive
+     * {@code maxIterations} are rejected — no implicit infinite loops.
+     */
+    private void validateBackEdges(final WorkflowGraph template) {
+        if (Objects.isNull(template.edges()) || template.edges().isEmpty()) {
+            return;
+        }
+
+        final Map<String, List<WorkflowEdge>> adjacency = template.edges().stream()
+                .collect(Collectors.groupingBy(WorkflowEdge::getFromNodeId));
+
+        final Set<String> visited = new HashSet<>();
+        final Set<String> ancestors = new HashSet<>();
+
+        dfsBackEdges(template.entryNodeId(), adjacency, visited, ancestors);
     }
 
     /**

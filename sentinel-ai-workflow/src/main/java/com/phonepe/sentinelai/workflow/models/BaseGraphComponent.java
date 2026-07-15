@@ -16,14 +16,14 @@
 
 package com.phonepe.sentinelai.workflow.models;
 
-import java.util.Map;
-
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
+
+import java.util.Map;
 
 /**
  * Abstract base for every first-class graph component: nodes, edges, and tool definitions.

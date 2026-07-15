@@ -298,7 +298,7 @@
                 </executions>
                 <configuration>
                     <source>17</source>
-                    <sourcepath>${delombok.output}</sourcepath>
+                    <sourcepath>target/generated-sources/delombok/</sourcepath>
                     <doclint>none</doclint>
                 </configuration>
             </plugin>

@@ -35,5 +35,10 @@ public enum NodeRunStatus {
     /**
      * Node execution was skipped (e.g., due to condition)
      */
-    SKIPPED
+    SKIPPED,
+
+    /**
+     * Node execution intentionally suspended; awaiting external input
+     */
+    PAUSED
 }

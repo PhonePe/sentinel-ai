@@ -33,6 +33,16 @@ public enum ExecutionStatus {
     /**
      * Execution failed with error
      */
-    FAILED
+    FAILED,
+
+    /**
+     * Execution is paused, waiting for external input; resume() will continue it
+     */
+    PAUSED,
+
+    /**
+     * Execution stopped because all outgoing loop (back-)edges hit their maxIterations cap
+     */
+    MAX_ITERATIONS_REACHED
 
 }

@@ -16,6 +16,8 @@
 
 package com.phonepe.sentinelai.workflow.models.edge;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import com.phonepe.sentinelai.workflow.models.BaseGraphComponent;
 
 import jakarta.validation.constraints.NotBlank;
@@ -46,6 +48,13 @@ import lombok.experimental.SuperBuilder;
 public class WorkflowEdge extends BaseGraphComponent {
 
     /**
+     * Stable edge identifier (mirrors {@link com.phonepe.sentinelai.workflow.models.node.WorkflowNode#getId()}).
+     * Used as the key for loop iteration tracking in {@code edgeIterationCounts}. Required on
+     * back-edges (loop edges); the validator rejects a back-edge without a non-blank id.
+     */
+    private String id;
+
+    /**
      * Source node ID.
      */
     @NotBlank
@@ -73,4 +82,16 @@ public class WorkflowEdge extends BaseGraphComponent {
      * Optional label shown on the edge in the canvas (also useful for debugging).
      */
     private String label;
+
+    /**
+     * Maximum number of times this edge can be traversed in a single execution.
+     * Applies to back-edges (edges that point to an already-visited or upstream node).
+     * <ul>
+     * <li>{@code null} / absent — edge is not a loop edge (a back-edge without this field is
+     * rejected by the validator)</li>
+     * <li>{@code > 0} — the engine follows this edge at most {@code maxIterations} times</li>
+     * </ul>
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Integer maxIterations;
 }

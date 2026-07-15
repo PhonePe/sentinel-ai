@@ -70,4 +70,13 @@ public class WorkflowExecutionContext {
      */
     @NotNull
     private ExecutionStatus status;
+
+    /**
+     * Tracks how many times each edge has been followed during this execution.
+     * Key: edge ID -> count of traversals so far.
+     * Used by the engine to enforce maxIterations caps on back-edges.
+     */
+    @NotNull
+    @Builder.Default
+    private Map<String, Integer> edgeIterationCounts = new HashMap<>();
 }
