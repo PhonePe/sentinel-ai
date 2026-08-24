@@ -17,6 +17,7 @@
 package com.phonepe.sentinelai.workflow.agent.sentinel;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.phonepe.sentinelai.configuredagents.AgentConfiguration;
 import com.phonepe.sentinelai.configuredagents.ConfiguredAgent;
@@ -32,7 +33,6 @@ import com.phonepe.sentinelai.workflow.engine.agent.WorkflowAgent;
 import com.phonepe.sentinelai.workflow.models.model.ModelConfig;
 import com.phonepe.sentinelai.workflow.models.plugin.AgentPluginConfig;
 import com.phonepe.sentinelai.workflow.models.tools.AgentCapabilityConfig;
-import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -64,6 +64,7 @@ public class SentinelAgentFactory implements AgentFactory {
     private static final String TOOLBOXES_LOG = "Building toolboxes for agent id={} from {} capabilities";
     private final ModelFactoryRegistry modelFactoryRegistry;
     private final ToolBoxBuilder toolBoxBuilder;
+    private final ObjectMapper mapper;
 
     /**
      * Cache keyed by agent id to avoid rebuilding unchanged ConfiguredAgent instances.
@@ -100,7 +101,8 @@ public class SentinelAgentFactory implements AgentFactory {
         final var workflowAgent = new SentinelAgent(
                                                     id,
                                                     config.description(),
-                                                    sentinelAgent
+                                                    sentinelAgent,
+                                                    mapper
         );
 
         log.info(AGENT_WRAPPED_LOG, id);
@@ -137,7 +139,7 @@ public class SentinelAgentFactory implements AgentFactory {
                         : com.phonepe.sentinelai.core.model.OutputGenerationMode.TOOL_BASED;
 
         final var agentSetup = AgentSetup.builder()
-                .mapper(SerDe.getMapper())
+                .mapper(mapper)
                 .model(model)
                 .modelSettings(modelSettings)
                 .outputGenerationMode(outputGenerationMode)
@@ -188,9 +190,8 @@ public class SentinelAgentFactory implements AgentFactory {
             builder.settings(SentinelModelUtils.toSentinelModelSettings(modelConfig.settings()));
         }
         if (!Objects.isNull(modelConfig.outputGenerationMode())) {
-            builder.outputGenerationMode(SentinelModelUtils.toSentinelOutputGenerationMode(
-                                                                                           modelConfig
-                                                                                                   .outputGenerationMode()));
+            builder.outputGenerationMode(SentinelModelUtils.toSentinelOutputGenerationMode(modelConfig
+                    .outputGenerationMode()));
         }
         return builder.build();
     }

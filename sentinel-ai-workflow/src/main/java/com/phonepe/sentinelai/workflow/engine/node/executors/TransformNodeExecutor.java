@@ -17,6 +17,7 @@
 package com.phonepe.sentinelai.workflow.engine.node.executors;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.phonepe.sentinelai.workflow.engine.node.models.NodeExecutionContext;
 import com.phonepe.sentinelai.workflow.engine.template.TemplateResolverRegistry;
@@ -26,7 +27,6 @@ import com.phonepe.sentinelai.workflow.errors.WorkflowException;
 import com.phonepe.sentinelai.workflow.models.NodeExecutionData;
 import com.phonepe.sentinelai.workflow.models.node.NodeType;
 import com.phonepe.sentinelai.workflow.models.node.TransformNode;
-import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -42,6 +42,7 @@ public class TransformNodeExecutor implements NodeExecutor {
 
     private static final NodeType NODE_TYPE = NodeType.TRANSFORM;
     private final TemplateResolverRegistry resolverRegistry;
+    private final ObjectMapper mapper;
 
     @Override
     public NodeExecutionData<JsonNode> execute(final NodeExecutionContext context) {
@@ -55,11 +56,11 @@ public class TransformNodeExecutor implements NodeExecutor {
 
         if (bodyTemplate == null) {
             return NodeExecutionData.<JsonNode>builder()
-                    .data(SerDe.getMapper().createObjectNode())
+                    .data(mapper.createObjectNode())
                     .build();
         }
 
-        final var evalContext = WorkflowExecutionContextUtils.buildEvaluationContext(context);
+        final var evalContext = WorkflowExecutionContextUtils.buildEvaluationContext(context, mapper);
         final var resolver = resolverRegistry.getResolver(bodyTemplate.getResolverType());
         final var result = resolver.resolve(bodyTemplate, evalContext);
 

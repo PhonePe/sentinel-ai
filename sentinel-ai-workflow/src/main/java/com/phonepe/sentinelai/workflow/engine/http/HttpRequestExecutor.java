@@ -85,11 +85,11 @@ public class HttpRequestExecutor {
                               response.code());
                 }
                 else {
-                    log.warn("HTTP request failed: {} {}, status: {}, body: {}",
-                             spec.method(),
-                             spec.url(),
-                             response.code(),
-                             responseBody);
+                    log.debug("HTTP request failed: {} {}, status: {}, body: {}",
+                              spec.method(),
+                              spec.url(),
+                              response.code(),
+                              responseBody);
                 }
 
                 return httpResponse;

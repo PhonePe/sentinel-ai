@@ -17,6 +17,7 @@
 package com.phonepe.sentinelai.workflow.graph;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -92,6 +93,7 @@ public class WorkflowGraphEngine {
     private final BooleanEvaluatorRegistry booleanEvaluatorRegistry;
     private final WorkflowEventBus eventBus;
     private final TraversalStrategy traversalStrategy;
+    private final ObjectMapper mapper;
 
     /**
      * Execute a workflow graph with the given initial data.
@@ -183,7 +185,7 @@ public class WorkflowGraphEngine {
             return true;
         }
 
-        final var evaluationContext = WorkflowExecutionContextUtils.buildEvaluationContext(context);
+        final var evaluationContext = WorkflowExecutionContextUtils.buildEvaluationContext(context, mapper);
         final var evaluator = booleanEvaluatorRegistry
                 .getEvaluator(edge.getCondition().expressionLanguage());
         return evaluator.evaluate(edge.getCondition().expression(), evaluationContext);

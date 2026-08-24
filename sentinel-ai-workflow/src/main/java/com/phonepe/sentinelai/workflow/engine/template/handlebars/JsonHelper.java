@@ -17,13 +17,13 @@
 package com.phonepe.sentinelai.workflow.engine.template.handlebars;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.jknack.handlebars.Context;
 import com.github.jknack.handlebars.Handlebars;
 import com.github.jknack.handlebars.Helper;
 import com.github.jknack.handlebars.Options;
 
 import com.phonepe.sentinelai.workflow.engine.expression.JMESPathEvaluator;
-import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import lombok.RequiredArgsConstructor;
 
@@ -53,15 +53,7 @@ public class JsonHelper implements Helper<Object> {
     public static final String NAME = "json";
 
     private final JMESPathEvaluator evaluator;
-
-    private static JsonNode resolveJsonData(final Context context) {
-
-        final var model = context.model();
-        if (model instanceof JsonNode jn) {
-            return jn;
-        }
-        return SerDe.getMapper().valueToTree(model);
-    }
+    private final ObjectMapper mapper;
 
     @Override
     public Object apply(final Object context, final Options options) throws IOException {
@@ -77,5 +69,14 @@ public class JsonHelper implements Helper<Object> {
         // JsonNode.toString() produces valid JSON for every type:
         // TextNode → "Alice" (quoted), NumericNode → 42, ObjectNode → {...}, etc.
         return new Handlebars.SafeString(result.toString());
+    }
+
+    private JsonNode resolveJsonData(final Context context) {
+
+        final var model = context.model();
+        if (model instanceof JsonNode jn) {
+            return jn;
+        }
+        return mapper.valueToTree(model);
     }
 }

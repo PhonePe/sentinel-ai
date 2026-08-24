@@ -17,9 +17,11 @@
 package com.phonepe.sentinelai.workflow;
 
 import com.fasterxml.jackson.annotation.JsonTypeName;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.Test;
 
+import com.phonepe.sentinelai.core.utils.JsonUtils;
 import com.phonepe.sentinelai.workflow.engine.node.executors.CustomNodeHandler;
 import com.phonepe.sentinelai.workflow.engine.node.models.NodeExecutionContext;
 import com.phonepe.sentinelai.workflow.models.ExecutionStatus;
@@ -33,7 +35,6 @@ import com.phonepe.sentinelai.workflow.models.node.HandlebarsTemplate;
 import com.phonepe.sentinelai.workflow.models.node.NodeType;
 import com.phonepe.sentinelai.workflow.models.node.TransformNode;
 import com.phonepe.sentinelai.workflow.models.node.WorkflowNode;
-import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import java.util.List;
 
@@ -41,6 +42,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WorkflowEngineTest {
+
+    private static final ObjectMapper MAPPER = JsonUtils.createMapper();
 
     static class EchoHandler implements CustomNodeHandler {
         @Override
@@ -74,10 +77,11 @@ class WorkflowEngineTest {
 
     @Test
     void shouldDispatchCustomNodeHandler() {
+        MAPPER.registerSubtypes(EchoNode.class);
         final var engine = WorkflowEngine.builder()
+                .objectMapper(MAPPER)
                 .addCustomNodeHandler(new EchoHandler())
                 .build();
-        SerDe.getMapper().registerSubtypes(EchoNode.class);
 
         final var graph = WorkflowGraph.builder()
                 .templateId("wf").name("wf").description("d").active(true)
@@ -88,7 +92,7 @@ class WorkflowEngineTest {
                 .build();
 
         final var result = engine.execute(graph,
-                                          NodeExecutionData.builder().data(SerDe.getMapper().createObjectNode())
+                                          NodeExecutionData.builder().data(MAPPER.createObjectNode())
                                                   .build());
         assertEquals(ExecutionStatus.COMPLETED, result.getStatus());
         assertEquals("echoed", ((NodeExecutionData<?>) result.getContext().getNodeOutputs().get("e")).data());
@@ -96,7 +100,7 @@ class WorkflowEngineTest {
 
     @Test
     void shouldFollowConditionalBranch() throws Exception {
-        final var engine = WorkflowEngine.builder().build();
+        final var engine = WorkflowEngine.builder().objectMapper(MAPPER).build();
         final var graph = WorkflowGraph.builder()
                 .templateId("wf").name("wf").description("d").active(true)
                 .entryNodeId("start")
@@ -117,7 +121,7 @@ class WorkflowEngineTest {
                 .build();
 
         final var result = engine.execute(graph,
-                                          NodeExecutionData.builder().data(SerDe.getMapper().createObjectNode())
+                                          NodeExecutionData.builder().data(MAPPER.createObjectNode())
                                                   .build());
 
         assertEquals(ExecutionStatus.COMPLETED, result.getStatus());
@@ -127,7 +131,7 @@ class WorkflowEngineTest {
 
     @Test
     void shouldRunLinearTransformChain() throws Exception {
-        final var engine = WorkflowEngine.builder().build();
+        final var engine = WorkflowEngine.builder().objectMapper(MAPPER).build();
         final var graph = WorkflowGraph.builder()
                 .templateId("wf").name("wf").description("d").active(true)
                 .entryNodeId("a")
@@ -139,11 +143,11 @@ class WorkflowEngineTest {
                 .build();
 
         final var result = engine.execute(graph,
-                                          NodeExecutionData.builder().data(SerDe.toJsonNode("{\"name\":\"alice\"}"))
+                                          NodeExecutionData.builder().data(MAPPER.readTree("{\"name\":\"alice\"}"))
                                                   .build());
 
         assertEquals(ExecutionStatus.COMPLETED, result.getStatus());
         final var bOut = result.getContext().getNodeOutputs().get("b").data();
-        assertEquals("hi alice", SerDe.toJsonNode(bOut).get("greeting").asText());
+        assertEquals("hi alice", MAPPER.valueToTree(bOut).get("greeting").asText());
     }
 }

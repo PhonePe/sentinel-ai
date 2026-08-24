@@ -16,6 +16,7 @@
 
 package com.phonepe.sentinelai.workflow.engine.template.handlebars;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.jknack.handlebars.Context;
 import com.github.jknack.handlebars.Handlebars;
 import com.github.jknack.handlebars.JsonNodeValueResolver;
@@ -56,21 +57,23 @@ public class HandleBarsService {
     private final Handlebars handlebars;
     private final Map<String, Template> compiledTemplates = new ConcurrentHashMap<>();
 
-    /**
-     * No-arg constructor for library usage.
-     */
-    public HandleBarsService() {
-
-        this(new JMESPathEvaluator());
-    }
-
-    public HandleBarsService(final JMESPathEvaluator evaluator) {
+    public HandleBarsService(final JMESPathEvaluator evaluator, final ObjectMapper mapper) {
 
         this.handlebars = new Handlebars();
         // Disable HTML escaping — templates produce JSON, not HTML.
         this.handlebars.with(CharSequence::toString);
-        this.handlebars.registerHelper(JmesPathHelper.NAME, new JmesPathHelper(evaluator));
-        this.handlebars.registerHelper(JsonHelper.NAME, new JsonHelper(evaluator));
+        this.handlebars.registerHelper(JmesPathHelper.NAME, new JmesPathHelper(evaluator, mapper));
+        this.handlebars.registerHelper(JsonHelper.NAME, new JsonHelper(evaluator, mapper));
+    }
+
+    /**
+     * Constructs the service with a {@link JMESPathEvaluator} backed by the supplied mapper.
+     *
+     * @param mapper Jackson mapper used by the JMESPath/JSON helpers
+     */
+    public HandleBarsService(final ObjectMapper mapper) {
+
+        this(new JMESPathEvaluator(mapper), mapper);
     }
 
     /**

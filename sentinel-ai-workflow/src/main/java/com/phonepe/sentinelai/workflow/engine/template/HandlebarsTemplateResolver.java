@@ -17,13 +17,13 @@
 package com.phonepe.sentinelai.workflow.engine.template;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.jknack.handlebars.JsonNodeValueResolver;
 
 import com.phonepe.sentinelai.workflow.engine.template.handlebars.HandleBarsService;
 import com.phonepe.sentinelai.workflow.models.node.HandlebarsTemplate;
 import com.phonepe.sentinelai.workflow.models.node.ResolvableTemplate;
 import com.phonepe.sentinelai.workflow.models.node.TemplateResolverType;
-import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +37,7 @@ import lombok.extern.slf4j.Slf4j;
 public class HandlebarsTemplateResolver implements TemplateResolver {
 
     private final HandleBarsService handleBarsService;
+    private final ObjectMapper mapper;
 
     @Override
     public JsonNode resolve(final ResolvableTemplate template, final JsonNode evaluationContext) {
@@ -48,15 +49,15 @@ public class HandlebarsTemplateResolver implements TemplateResolver {
                                                          evaluationContext);
 
         if (rendered.isBlank()) {
-            return SerDe.getMapper().createObjectNode();
+            return mapper.createObjectNode();
         }
 
         try {
-            return SerDe.getMapper().readTree(rendered);
+            return mapper.readTree(rendered);
         }
         catch (final Exception e) {
             log.debug("Rendered template is not JSON, wrapping as TextNode: {}", rendered);
-            return SerDe.getMapper().getNodeFactory().textNode(rendered);
+            return mapper.getNodeFactory().textNode(rendered);
         }
     }
 

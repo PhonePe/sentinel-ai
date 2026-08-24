@@ -25,8 +25,8 @@ import java.util.concurrent.CompletableFuture;
  * Generic agent interface for workflows. This abstraction allows switching between different agent
  * libraries (e.g., Sentinel AI, LangChain, custom implementations) without changing business logic.
  *
- * <p>Each agent is identified by its immutable string ID — the primary key used by {@link AgentRegistry}
- * so that agents can be looked up, cached, and invalidated by ID.</p>
+ * <p>Each agent is identified by its immutable string ID so that agents can be looked up, cached, and
+ * invalidated by ID.</p>
  *
  * @param <I> Input type
  * @param <O> Output type

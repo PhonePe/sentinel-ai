@@ -17,6 +17,7 @@
 package com.phonepe.sentinelai.workflow.engine.node.executors;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.phonepe.sentinelai.workflow.engine.node.models.NodeExecutionContext;
 import com.phonepe.sentinelai.workflow.engine.node.plugins.HttpPluginExecutor;
@@ -25,7 +26,6 @@ import com.phonepe.sentinelai.workflow.errors.WorkflowException;
 import com.phonepe.sentinelai.workflow.models.NodeExecutionData;
 import com.phonepe.sentinelai.workflow.models.node.HttpNode;
 import com.phonepe.sentinelai.workflow.models.node.NodeType;
-import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -47,6 +47,7 @@ public class HttpNodeExecutor implements NodeExecutor {
     private static final String ERROR_FIELD = "error";
 
     private final HttpPluginExecutor httpPluginExecutor;
+    private final ObjectMapper mapper;
 
     @Override
     public NodeExecutionData<JsonNode> execute(final NodeExecutionContext context) {
@@ -67,10 +68,10 @@ public class HttpNodeExecutor implements NodeExecutor {
             // Falls back to a metadata wrapper when the body is not valid JSON.
             JsonNode outputData;
             try {
-                outputData = SerDe.getMapper().readTree(response.body());
+                outputData = mapper.readTree(response.body());
             }
             catch (final Exception ignored) {
-                outputData = SerDe.getMapper().createObjectNode()
+                outputData = mapper.createObjectNode()
                         .put(STATUS_CODE_FIELD, response.statusCode())
                         .put(BODY_FIELD, response.body())
                         .put(SUCCESS_FIELD, response.successful());
@@ -84,7 +85,7 @@ public class HttpNodeExecutor implements NodeExecutor {
         catch (final Exception e) {
             log.error("HTTP request execution failed", e);
 
-            final var errorJson = SerDe.getMapper().createObjectNode()
+            final var errorJson = mapper.createObjectNode()
                     .put(ERROR_FIELD, Objects.requireNonNullElse(e.getMessage(), "HTTP request failed"))
                     .put(SUCCESS_FIELD, false);
 

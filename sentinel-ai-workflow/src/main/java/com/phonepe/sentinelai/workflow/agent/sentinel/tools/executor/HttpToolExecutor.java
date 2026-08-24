@@ -16,11 +16,12 @@
 
 package com.phonepe.sentinelai.workflow.agent.sentinel.tools.executor;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import com.phonepe.sentinelai.core.errors.ErrorType;
 import com.phonepe.sentinelai.core.tools.ExternalTool;
 import com.phonepe.sentinelai.workflow.engine.node.plugins.HttpPluginExecutor;
 import com.phonepe.sentinelai.workflow.models.tools.HttpToolDefinition;
-import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +31,7 @@ import lombok.extern.slf4j.Slf4j;
 public class HttpToolExecutor implements ToolExecutor<HttpToolContext> {
 
     private final HttpPluginExecutor httpPluginExecutor;
+    private final ObjectMapper mapper;
 
     @Override
     public ExternalTool.ExternalToolResponse execute(final HttpToolContext context, final String arguments) {
@@ -40,7 +42,7 @@ public class HttpToolExecutor implements ToolExecutor<HttpToolContext> {
         final var method = requestSpec.method();
         final var url = requestSpec.url();
         try {
-            final var argsNode = SerDe.getMapper().readTree(arguments);
+            final var argsNode = mapper.readTree(arguments);
             final var response = httpPluginExecutor.execute(httpConfig, argsNode);
 
             if (response.successful()) {

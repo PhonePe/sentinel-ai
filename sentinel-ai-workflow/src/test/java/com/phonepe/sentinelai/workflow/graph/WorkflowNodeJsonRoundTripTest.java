@@ -22,6 +22,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 
+import com.phonepe.sentinelai.core.utils.JsonUtils;
 import com.phonepe.sentinelai.workflow.models.graph.WorkflowGraph;
 import com.phonepe.sentinelai.workflow.models.model.AzureModelSource;
 import com.phonepe.sentinelai.workflow.models.model.ModelConfig;
@@ -31,7 +32,6 @@ import com.phonepe.sentinelai.workflow.models.node.HttpNode;
 import com.phonepe.sentinelai.workflow.models.node.NodeType;
 import com.phonepe.sentinelai.workflow.models.node.WorkflowNode;
 import com.phonepe.sentinelai.workflow.models.plugin.AgentPluginConfig;
-import com.phonepe.sentinelai.workflow.utils.MapperUtils;
 
 import java.util.List;
 
@@ -48,8 +48,7 @@ class WorkflowNodeJsonRoundTripTest {
     @BeforeAll
     void setUp() {
 
-        mapper = new ObjectMapper();
-        MapperUtils.configureMapper(mapper);
+        mapper = JsonUtils.createMapper();
     }
 
     /**

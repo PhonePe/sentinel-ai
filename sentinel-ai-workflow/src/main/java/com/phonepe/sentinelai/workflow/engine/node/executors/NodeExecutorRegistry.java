@@ -16,29 +16,23 @@
 
 package com.phonepe.sentinelai.workflow.engine.node.executors;
 
+import com.phonepe.sentinelai.workflow.errors.WorkflowErrorType;
+import com.phonepe.sentinelai.workflow.framework.Registry;
 import com.phonepe.sentinelai.workflow.models.node.NodeType;
 
-import lombok.extern.slf4j.Slf4j;
-
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * Registry for node executors. Executors are registered by node type.
  */
-@Slf4j
-public class NodeExecutorRegistry {
-
-    private final Map<NodeType, NodeExecutor> executors;
+public class NodeExecutorRegistry extends Registry<NodeType, NodeExecutor> {
 
     public NodeExecutorRegistry(final Set<NodeExecutor> executorSet) {
-        this.executors = executorSet.stream()
-                .collect(Collectors.toMap(NodeExecutor::getNodeType, Function.identity()));
-
-        log.info("Registered {} node executors: {}", executors.size(), executors.keySet());
+        super(executorSet,
+              NodeExecutor::getNodeType,
+              WorkflowErrorType.INTERNAL_ERROR,
+              nodeType -> "No executor registered for node type: " + nodeType);
     }
 
     /**
@@ -48,7 +42,7 @@ public class NodeExecutorRegistry {
      * @return Optional containing the executor if found
      */
     public Optional<NodeExecutor> getExecutor(final NodeType nodeType) {
-        return Optional.ofNullable(executors.get(nodeType));
+        return find(nodeType);
     }
 
     /**
@@ -57,6 +51,6 @@ public class NodeExecutorRegistry {
      * @return Set of node types
      */
     public Set<NodeType> getRegisteredTypes() {
-        return executors.keySet();
+        return registeredKeys();
     }
 }

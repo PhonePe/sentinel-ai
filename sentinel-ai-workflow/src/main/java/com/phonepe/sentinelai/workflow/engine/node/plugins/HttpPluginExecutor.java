@@ -17,6 +17,7 @@
 package com.phonepe.sentinelai.workflow.engine.node.plugins;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.jknack.handlebars.JsonNodeValueResolver;
 
 import com.phonepe.sentinelai.workflow.engine.http.HttpCallExecutor;
@@ -29,7 +30,6 @@ import com.phonepe.sentinelai.workflow.engine.template.handlebars.HandleBarsServ
 import com.phonepe.sentinelai.workflow.engine.utils.WorkflowExecutionContextUtils;
 import com.phonepe.sentinelai.workflow.models.node.HttpNode;
 import com.phonepe.sentinelai.workflow.models.plugin.HttpPluginConfig;
-import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -54,6 +54,7 @@ public class HttpPluginExecutor extends PluginExecutor<HttpPluginConfig, HttpRes
     private final HandleBarsService handleBarsService;
     private final HttpCallExecutor httpCallExecutor;
     private final TemplateResolverRegistry resolverRegistry;
+    private final ObjectMapper mapper;
 
     /**
      * Argument-based execution (agent HTTP tools).
@@ -61,7 +62,7 @@ public class HttpPluginExecutor extends PluginExecutor<HttpPluginConfig, HttpRes
     @Override
     public HttpResponse execute(final HttpPluginConfig config, final JsonNode arguments) {
 
-        final var requestSpec = HttpRequestBuilder.fromHttpPluginConfigWithArgs(config, arguments);
+        final var requestSpec = HttpRequestBuilder.fromHttpPluginConfigWithArgs(config, arguments, mapper);
 
         return httpCallExecutor.execute(config, requestSpec);
     }
@@ -79,7 +80,7 @@ public class HttpPluginExecutor extends PluginExecutor<HttpPluginConfig, HttpRes
         final var node = context.getNode();
         final var bodyTemplate = (node instanceof HttpNode hn) ? hn.getBodyTemplate() : null;
         final var requestSpec = HttpRequestBuilder.fromHttpPluginConfig(config);
-        final var evalContext = WorkflowExecutionContextUtils.buildEvaluationContext(context);
+        final var evalContext = WorkflowExecutionContextUtils.buildEvaluationContext(context, mapper);
 
         var builder = requestSpec.toBuilder();
 
@@ -96,7 +97,7 @@ public class HttpPluginExecutor extends PluginExecutor<HttpPluginConfig, HttpRes
         if (requestSpec.supportsBody() && bodyTemplate != null) {
             final var resolver = resolverRegistry.getResolver(bodyTemplate.getResolverType());
             final var resolved = resolver.resolve(bodyTemplate, evalContext);
-            builder.body(SerDe.toString(resolved));
+            builder.body(resolved.toString());
         }
 
         return httpCallExecutor.execute(config, builder.build());

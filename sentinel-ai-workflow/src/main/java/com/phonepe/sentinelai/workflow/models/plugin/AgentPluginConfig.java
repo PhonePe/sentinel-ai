@@ -49,7 +49,7 @@ import java.util.List;
 @Builder(toBuilder = true)
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record AgentPluginConfig(
-        String id,
+        @NotBlank String id,
         @NotBlank String prompt,
         String description,
         JsonNode inputSchema,

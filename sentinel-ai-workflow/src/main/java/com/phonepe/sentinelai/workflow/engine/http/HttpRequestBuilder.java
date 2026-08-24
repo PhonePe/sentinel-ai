@@ -17,12 +17,12 @@
 package com.phonepe.sentinelai.workflow.engine.http;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.apache.commons.lang3.StringUtils;
 
 import com.phonepe.sentinelai.workflow.models.node.HttpRequestSpec;
 import com.phonepe.sentinelai.workflow.models.plugin.HttpPluginConfig;
-import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import lombok.experimental.UtilityClass;
 import lombok.extern.slf4j.Slf4j;
@@ -74,18 +74,20 @@ public class HttpRequestBuilder {
      *
      * @param config HTTP configuration (path may contain {param} placeholders)
      * @param args   Tool arguments (for URL/body substitution)
+     * @param mapper Jackson mapper used to serialize the request body when no template is supplied
      * @return HTTP request specification
      */
     public HttpRequestSpec fromHttpPluginConfigWithArgs(
                                                         final HttpPluginConfig config,
-                                                        final JsonNode args) {
+                                                        final JsonNode args,
+                                                        final ObjectMapper mapper) {
 
         final var requestSpec = config.requestSpec();
 
         final var path = expandUrlTemplate(requestSpec.url(), args);
 
         final var body = requestSpec.supportsBody()
-                ? buildRequestBody(requestSpec.body(), args)
+                ? buildRequestBody(requestSpec.body(), args, mapper)
                 : null;
 
         return requestSpec.toBuilder()
@@ -102,14 +104,15 @@ public class HttpRequestBuilder {
      *
      * @param bodyTemplate Body template (may contain {{param}} placeholders)
      * @param args         Arguments to substitute
+     * @param mapper       Jackson mapper used to serialize the args when no template is supplied
      * @return Request body string
      */
-    private String buildRequestBody(final String bodyTemplate, final JsonNode args) {
+    private String buildRequestBody(final String bodyTemplate, final JsonNode args, final ObjectMapper mapper) {
         try {
             if (!StringUtils.isBlank(bodyTemplate)) {
                 return expandTemplate(bodyTemplate, args);
             }
-            return SerDe.getMapper().writeValueAsString(args);
+            return mapper.writeValueAsString(args);
         }
         catch (final Exception e) {
             log.error(REQUEST_BODY_ERROR_LOG, e);

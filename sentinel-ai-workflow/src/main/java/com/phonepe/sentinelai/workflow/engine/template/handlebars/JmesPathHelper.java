@@ -17,6 +17,7 @@
 package com.phonepe.sentinelai.workflow.engine.template.handlebars;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.jknack.handlebars.Context;
 import com.github.jknack.handlebars.Handlebars;
 import com.github.jknack.handlebars.Helper;
@@ -25,7 +26,6 @@ import com.github.jknack.handlebars.Options;
 import com.github.jknack.handlebars.TagType;
 
 import com.phonepe.sentinelai.workflow.engine.expression.JMESPathEvaluator;
-import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -56,6 +56,7 @@ public class JmesPathHelper implements Helper<Object> {
     public static final String NAME = "jmespath";
 
     private final JMESPathEvaluator evaluator;
+    private final ObjectMapper mapper;
 
     private static Object formatInline(final JsonNode result) {
 
@@ -66,19 +67,6 @@ public class JmesPathHelper implements Helper<Object> {
             return result.asText();
         }
         return new Handlebars.SafeString(result.toString());
-    }
-
-    /**
-     * Walk up the context chain to find the underlying JsonNode model. {@link JsonNodeValueResolver} may
-     * unwrap the model to a Map or primitive, so we convert back via the ObjectMapper if needed.
-     */
-    private static JsonNode resolveJsonData(final Context context) {
-
-        final var model = context.model();
-        if (model instanceof JsonNode jn) {
-            return jn;
-        }
-        return SerDe.getMapper().valueToTree(model);
     }
 
     @Override
@@ -123,5 +111,18 @@ public class JmesPathHelper implements Helper<Object> {
         }
 
         return buffer;
+    }
+
+    /**
+     * Walk up the context chain to find the underlying JsonNode model. {@link JsonNodeValueResolver} may
+     * unwrap the model to a Map or primitive, so we convert back via the ObjectMapper if needed.
+     */
+    private JsonNode resolveJsonData(final Context context) {
+
+        final var model = context.model();
+        if (model instanceof JsonNode jn) {
+            return jn;
+        }
+        return mapper.valueToTree(model);
     }
 }

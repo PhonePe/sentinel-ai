@@ -18,6 +18,8 @@ package com.phonepe.sentinelai.workflow;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import com.phonepe.sentinelai.core.model.Model;
+import com.phonepe.sentinelai.core.utils.JsonUtils;
 import com.phonepe.sentinelai.workflow.agent.sentinel.AgentFactoryHolder;
 import com.phonepe.sentinelai.workflow.agent.sentinel.SentinelAgentFactory;
 import com.phonepe.sentinelai.workflow.agent.sentinel.model.AzureModelFactory;
@@ -61,13 +63,15 @@ import com.phonepe.sentinelai.workflow.graph.WorkflowGraphEngine;
 import com.phonepe.sentinelai.workflow.graph.WorkflowGraphValidator;
 import com.phonepe.sentinelai.workflow.graph.traversal.BfsTraversalStrategy;
 import com.phonepe.sentinelai.workflow.graph.traversal.TraversalStrategy;
-import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import okhttp3.OkHttpClient;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -95,7 +99,17 @@ public final class WorkflowEngine {
      */
     public static final class Builder {
 
+        /**
+         * Finite default timeouts for model (LLM) API calls, applied when no {@link #modelHttpClient}
+         * is supplied. Prevents agent execution from hanging indefinitely on an unresponsive endpoint.
+         * The read timeout is generous to accommodate slower LLM completions.
+         */
+        private static final Duration DEFAULT_MODEL_CONNECT_TIMEOUT = Duration.ofSeconds(10);
+        private static final Duration DEFAULT_MODEL_READ_TIMEOUT = Duration.ofSeconds(120);
+        private static final Duration DEFAULT_MODEL_WRITE_TIMEOUT = Duration.ofSeconds(30);
+
         private OkHttpClient httpClient;
+        private OkHttpClient modelHttpClient;
         private AgentFactory agentFactory;
         private HttpCallExecutor httpCallExecutor;
         private ServiceUrlResolver serviceUrlResolver;
@@ -107,6 +121,7 @@ public final class WorkflowEngine {
         private final List<Consumer<WorkflowEvent>> eventConsumers = new ArrayList<>();
         private final List<TemplateResolver> templateResolvers = new ArrayList<>();
         private final List<BooleanExpressionEvaluator> expressionEvaluators = new ArrayList<>();
+        private final Map<String, Model> preRegisteredModels = new LinkedHashMap<>();
 
         public Builder addCustomNodeHandler(final CustomNodeHandler handler) {
             this.customNodeHandlers.add(handler);
@@ -144,37 +159,49 @@ public final class WorkflowEngine {
         }
 
         public WorkflowGraphEngine build() {
-            SerDe.setMapper(objectMapper);
+            // Take the supplied mapper, or fall back to a core-configured default. The resolved
+            // mapper is threaded into every component instead of a shared static instance.
+            final var mapper = Objects.requireNonNullElseGet(objectMapper, JsonUtils::createMapper);
             final Set<BooleanExpressionEvaluator> evaluators = new HashSet<>(expressionEvaluators);
             evaluators.add(new HopeLangEvaluator());
             final var booleanEvaluatorRegistry = new BooleanEvaluatorRegistry(evaluators);
 
-            final var handleBarsService = new HandleBarsService();
+            final var handleBarsService = new HandleBarsService(mapper);
             final Set<TemplateResolver> resolvers = new HashSet<>(templateResolvers);
-            resolvers.add(new HandlebarsTemplateResolver(handleBarsService));
+            resolvers.add(new HandlebarsTemplateResolver(handleBarsService, mapper));
             final var templateResolverRegistry = new TemplateResolverRegistry(resolvers);
 
-            final var httpPluginExecutor = getHttpPluginExecutor(handleBarsService, templateResolverRegistry);
-
-            // Tool layer
-            final var httpToolExecutor = new HttpToolExecutor(httpPluginExecutor);
+            final var httpPluginExecutor = getHttpPluginExecutor(handleBarsService, templateResolverRegistry, mapper);
 
             // AgentFactoryHolder breaks the circular construction dependency — see AgentFactoryHolder.
+            // A single AgentPluginExecutor (wired against the holder) is shared by both the agent
+            // tool executor and the agent node executor so agents are resolved identically in both.
             final var agentFactoryHolder = new AgentFactoryHolder();
-            final var toolBoxBuilder = getKargoToolBoxBuilder(agentFactoryHolder,
-                                                              templateResolverRegistry,
-                                                              httpToolExecutor);
+            final var agentPluginExecutor = new AgentPluginExecutor(agentFactoryHolder,
+                                                                    templateResolverRegistry,
+                                                                    mapper);
+
+            // Tool layer — all tool executors are constructed here, uniformly.
+            final var httpToolExecutor = new HttpToolExecutor(httpPluginExecutor, mapper);
+            final var agentToolExecutor = new AgentToolExecutor(agentPluginExecutor, mapper);
+            final var customToolExecutor = new CustomToolExecutor(customToolHandlers);
+            final var toolBoxBuilder = getToolBoxBuilder(httpToolExecutor,
+                                                         agentToolExecutor,
+                                                         customToolExecutor,
+                                                         mapper);
 
             // Use SentinelAgentFactory by default; allow consumers to override via agentFactory().
             final var resolvedAgentFactory = Objects.requireNonNullElseGet(agentFactory,
-                                                                           () -> buildDefaultSentinelFactory(toolBoxBuilder));
-
-            final var agentPluginExecutor = new AgentPluginExecutor(resolvedAgentFactory, templateResolverRegistry);
+                                                                           () -> buildDefaultSentinelFactory(toolBoxBuilder,
+                                                                                                             mapper));
+            // Close the cycle: the holder now delegates to the fully-constructed factory so that the
+            // shared AgentPluginExecutor resolves real agents for both tools and nodes.
+            agentFactoryHolder.setDelegate(resolvedAgentFactory);
 
             final Set<NodeExecutor> executors = new HashSet<>(nodeExecutors);
-            executors.add(new HttpNodeExecutor(httpPluginExecutor));
-            executors.add(new TransformNodeExecutor(templateResolverRegistry));
-            executors.add(new AgentNodeExecutor(agentPluginExecutor));
+            executors.add(new HttpNodeExecutor(httpPluginExecutor, mapper));
+            executors.add(new TransformNodeExecutor(templateResolverRegistry, mapper));
+            executors.add(new AgentNodeExecutor(agentPluginExecutor, mapper));
             executors.add(new CustomNodeExecutor(customNodeHandlers));
             final var nodeExecutorRegistry = new NodeExecutorRegistry(executors);
 
@@ -188,7 +215,8 @@ public final class WorkflowEngine {
                                            new WorkflowGraphValidator(),
                                            booleanEvaluatorRegistry,
                                            eventBus,
-                                           resolvedTraversalStrategy);
+                                           resolvedTraversalStrategy,
+                                           mapper);
         }
 
         public Builder httpCallExecutor(final HttpCallExecutor httpCallExecutor) {
@@ -196,13 +224,47 @@ public final class WorkflowEngine {
             return this;
         }
 
-        public Builder httpClient(final OkHttpClient httpClient) {
+        public Builder httpCallHttpClient(final OkHttpClient httpClient) {
             this.httpClient = httpClient;
+            return this;
+        }
+
+        /**
+         * Override the {@link OkHttpClient} used for model (LLM) API calls made by the default
+         * {@link SentinelAgentFactory}. This is intentionally separate from
+         * {@link #httpCallHttpClient(OkHttpClient)} (which serves HTTP nodes and tools) so model traffic and
+         * workflow HTTP traffic can be tuned independently.
+         *
+         * <p>When not supplied, a client with finite {@code connect}/{@code read}/{@code write}
+         * timeouts is used to avoid indefinite hangs on an unresponsive model endpoint.</p>
+         *
+         * @param modelHttpClient the client to use for model API calls
+         */
+        public Builder modelHttpClient(final OkHttpClient modelHttpClient) {
+            this.modelHttpClient = modelHttpClient;
             return this;
         }
 
         public Builder objectMapper(final ObjectMapper objectMapper) {
             this.objectMapper = objectMapper;
+            return this;
+        }
+
+        /**
+         * Register a pre-initialized {@link Model} that workflow agents can reference by ID via
+         * {@code ModelConfig.source().getModelId()}. This is the counterpart to runtime model
+         * creation: instead of building a model from provider configuration on each use, the engine
+         * looks up an already-constructed model by its unique ID.
+         *
+         * <p>Only wired into the default {@link SentinelAgentFactory}. If a custom
+         * {@link #agentFactory(AgentFactory)} is supplied, the consumer is responsible for model
+         * resolution.</p>
+         *
+         * @param modelId unique identifier referenced from workflow model configuration
+         * @param model   the pre-initialized model instance
+         */
+        public Builder registerModel(final String modelId, final Model model) {
+            this.preRegisteredModels.put(modelId, model);
             return this;
         }
 
@@ -226,19 +288,24 @@ public final class WorkflowEngine {
          * Builds a fully wired {@link AgentFactory} using a dedicated {@link OkHttpClient}
          * for model API calls, independent of the engine's HTTP node client.
          */
-        private AgentFactory buildDefaultSentinelFactory(final ToolBoxBuilder toolBoxBuilder) {
+        private AgentFactory buildDefaultSentinelFactory(final ToolBoxBuilder toolBoxBuilder,
+                                                         final ObjectMapper mapper) {
 
             final var modelRegistry = new ModelRegistry();
-            final var modelFactoryRegistry = new ModelFactoryRegistry(
-                                                                      modelRegistry,
-                                                                      Set.of(new AzureModelFactory(new OkHttpClient()),
-                                                                             new OpenAIModelFactory(new OkHttpClient())));
+            preRegisteredModels.forEach(modelRegistry::registerModel);
+            // Share a single, timeout-configured client across all model factories.
+            final var modelClient = resolveModelHttpClient();
+            final var modelFactoryRegistry = new ModelFactoryRegistry(modelRegistry,
+                                                                      Set.of(new AzureModelFactory(modelClient, mapper),
+                                                                             new OpenAIModelFactory(modelClient,
+                                                                                                    mapper)));
 
-            return new SentinelAgentFactory(modelFactoryRegistry, toolBoxBuilder);
+            return new SentinelAgentFactory(modelFactoryRegistry, toolBoxBuilder, mapper);
         }
 
-        private HttpPluginExecutor getHttpPluginExecutor(HandleBarsService handleBarsService,
-                                                         TemplateResolverRegistry templateResolverRegistry) {
+        private HttpPluginExecutor getHttpPluginExecutor(final HandleBarsService handleBarsService,
+                                                         final TemplateResolverRegistry templateResolverRegistry,
+                                                         final ObjectMapper mapper) {
             final var resolvedUrlResolver = serviceUrlResolver != null
                     ? serviceUrlResolver
                     : new DefaultUrlResolver();
@@ -246,24 +313,38 @@ public final class WorkflowEngine {
             final var resolvedHttpCallExecutor = httpCallExecutor != null
                     ? httpCallExecutor
                     : new OkHttpCallExecutor(new HttpRequestExecutor(resolvedHttpClient), resolvedUrlResolver);
-            return new HttpPluginExecutor(handleBarsService, resolvedHttpCallExecutor, templateResolverRegistry);
+            return new HttpPluginExecutor(handleBarsService,
+                                          resolvedHttpCallExecutor,
+                                          templateResolverRegistry,
+                                          mapper);
         }
 
-        private ToolBoxBuilder getKargoToolBoxBuilder(
-                                                      final AgentFactoryHolder agentFactoryHolder,
-                                                      final TemplateResolverRegistry templateRegistry,
-                                                      final HttpToolExecutor httpToolExecutor) {
+        private ToolBoxBuilder getToolBoxBuilder(final HttpToolExecutor httpToolExecutor,
+                                                 final AgentToolExecutor agentToolExecutor,
+                                                 final CustomToolExecutor customToolExecutor,
+                                                 final ObjectMapper mapper) {
 
-            final var agentPluginExecutor = new AgentPluginExecutor(agentFactoryHolder, templateRegistry);
-            final var agentToolExecutor = new AgentToolExecutor(agentPluginExecutor);
-            final var customToolExecutor = new CustomToolExecutor(customToolHandlers);
-
-            final var registry = new ToolFactoryRegistry(Set.of(
-                                                                new HttpToolFactory(httpToolExecutor),
-                                                                new AgentToolFactory(agentToolExecutor),
-                                                                new CustomToolFactory(customToolExecutor)
+            final var registry = new ToolFactoryRegistry(Set.of(new HttpToolFactory(httpToolExecutor, mapper),
+                                                                new AgentToolFactory(agentToolExecutor, mapper),
+                                                                new CustomToolFactory(customToolExecutor, mapper)
             ));
             return new ToolBoxBuilder(registry);
+        }
+
+        /**
+         * Resolves the client used for model API calls: the explicitly supplied
+         * {@link #modelHttpClient(OkHttpClient)} when present, otherwise a client with finite default
+         * timeouts so an unresponsive model endpoint cannot hang agent execution indefinitely.
+         */
+        private OkHttpClient resolveModelHttpClient() {
+            if (modelHttpClient != null) {
+                return modelHttpClient;
+            }
+            return new OkHttpClient.Builder()
+                    .connectTimeout(DEFAULT_MODEL_CONNECT_TIMEOUT)
+                    .readTimeout(DEFAULT_MODEL_READ_TIMEOUT)
+                    .writeTimeout(DEFAULT_MODEL_WRITE_TIMEOUT)
+                    .build();
         }
     }
 

@@ -34,9 +34,6 @@ import lombok.Builder;
  * - clientId: Optional client ID for endpoint discovery
  * - httpConfiguration: Optional HTTP configuration for direct endpoint resolution
  * <p>
- * Endpoint resolution:
- * 1) clientId -> discover using KargoClientDiscoveryClient
- * 2) httpConfiguration -> discover directly using ServiceEndpointProviderFactory
  *
  * @param clientId          existing onboarded client id for endpoint discovery
  * @param requestSpec       HTTP request specification containing all HTTP request properties

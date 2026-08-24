@@ -17,15 +17,10 @@
 package com.phonepe.sentinelai.workflow.agent.sentinel.tools.factory;
 
 import com.phonepe.sentinelai.workflow.errors.WorkflowErrorType;
-import com.phonepe.sentinelai.workflow.errors.WorkflowException;
+import com.phonepe.sentinelai.workflow.framework.Registry;
 import com.phonepe.sentinelai.workflow.models.tools.AgentCapabilityType;
 
-import lombok.extern.slf4j.Slf4j;
-
-import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * Registry of all {@link ToolFactory} implementations keyed by {@link AgentCapabilityType}.
@@ -35,24 +30,16 @@ import java.util.stream.Collectors;
  *
  * <p><strong>SDK path</strong> — constructed directly by the workflow engine builder.</p>
  */
-@Slf4j
-public class ToolFactoryRegistry {
-
-    private final Map<AgentCapabilityType, ToolFactory> registry;
+public class ToolFactoryRegistry extends Registry<AgentCapabilityType, ToolFactory> {
 
     public ToolFactoryRegistry(final Set<ToolFactory> factories) {
-        this.registry = factories.stream()
-                .collect(Collectors.toMap(ToolFactory::getCapabilityType, Function.identity()));
-        log.info("Registered {} tool factories: {}", registry.size(), registry.keySet());
+        super(factories,
+              ToolFactory::getCapabilityType,
+              WorkflowErrorType.INTERNAL_ERROR,
+              type -> "No ToolFactory registered for capability type: " + type);
     }
 
     public ToolFactory getFactory(final AgentCapabilityType type) {
-        final var factory = registry.get(type);
-        if (factory == null) {
-            throw WorkflowException.raise(
-                                          WorkflowErrorType.INTERNAL_ERROR,
-                                          "No ToolFactory registered for capability type: " + type);
-        }
-        return factory;
+        return get(type);
     }
 }

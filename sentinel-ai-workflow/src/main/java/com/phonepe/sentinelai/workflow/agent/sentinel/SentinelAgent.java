@@ -17,6 +17,7 @@
 package com.phonepe.sentinelai.workflow.agent.sentinel;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.phonepe.sentinelai.configuredagents.ConfiguredAgent;
 import com.phonepe.sentinelai.core.agent.AgentInput;
@@ -26,7 +27,6 @@ import com.phonepe.sentinelai.workflow.engine.agent.WorkflowAgent;
 import com.phonepe.sentinelai.workflow.engine.agent.model.WorkflowAgentError;
 import com.phonepe.sentinelai.workflow.engine.agent.model.WorkflowAgentInput;
 import com.phonepe.sentinelai.workflow.engine.agent.model.WorkflowAgentOutput;
-import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -44,7 +44,7 @@ import java.util.concurrent.CompletableFuture;
  *
  * <p>Each instance is identified by an immutable string ID that matches the
  * {@code id} set in {@link com.phonepe.sentinelai.workflow.models.plugin.AgentPluginConfig},
- * enabling the {@code AgentRegistry} to cache and invalidate agents by ID.</p>
+ * so agents can be cached and invalidated by ID.</p>
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -64,6 +64,7 @@ public class SentinelAgent implements WorkflowAgent<JsonNode, JsonNode> {
     @Getter
     private final String description;
     private final ConfiguredAgent sentinelAgent;
+    private final ObjectMapper mapper;
 
     @Override
     public CompletableFuture<WorkflowAgentOutput<JsonNode>> executeAsync(final WorkflowAgentInput<JsonNode> input) {
@@ -139,7 +140,7 @@ public class SentinelAgent implements WorkflowAgent<JsonNode, JsonNode> {
      */
     private AgentInput<JsonNode> convertToSentinelInput(final WorkflowAgentInput<JsonNode> workflowInput) {
         final var agentSetup = AgentSetup.builder()
-                .mapper(SerDe.getMapper())
+                .mapper(mapper)
                 .build();
 
         return AgentInput.<JsonNode>builder()

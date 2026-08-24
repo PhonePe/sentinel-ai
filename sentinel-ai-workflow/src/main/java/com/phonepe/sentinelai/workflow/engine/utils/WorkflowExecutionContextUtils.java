@@ -17,11 +17,11 @@
 package com.phonepe.sentinelai.workflow.engine.utils;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.phonepe.sentinelai.workflow.engine.node.models.NodeExecutionContext;
 import com.phonepe.sentinelai.workflow.models.NodeExecutionData;
 import com.phonepe.sentinelai.workflow.models.WorkflowExecutionContext;
-import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import lombok.experimental.UtilityClass;
 
@@ -37,9 +37,9 @@ public class WorkflowExecutionContextUtils {
     private static final String EXECUTION_FIELD = "execution";
     private static final String CUSTOM_DATA_FIELD = "customData";
 
-    public JsonNode buildEvaluationContext(final NodeExecutionContext context) {
+    public JsonNode buildEvaluationContext(final NodeExecutionContext context, final ObjectMapper mapper) {
         final var executionContext = Objects.isNull(context) ? null : context.getExecutionContext();
-        return buildEvaluationContext(executionContext);
+        return buildEvaluationContext(executionContext, mapper);
     }
 
     /**
@@ -60,8 +60,8 @@ public class WorkflowExecutionContextUtils {
      * Expressions reference node outputs as {@code node.<nodeId>.json.<field>}.
      */
     public JsonNode buildEvaluationContext(
-                                           final WorkflowExecutionContext executionContext) {
-        final var mapper = SerDe.getMapper();
+                                           final WorkflowExecutionContext executionContext,
+                                           final ObjectMapper mapper) {
         final var root = mapper.createObjectNode();
         final Map<String, NodeExecutionData<?>> nodeOutputs = Objects.requireNonNullElseGet(
                                                                                             Objects.isNull(executionContext)

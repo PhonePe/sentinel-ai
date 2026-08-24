@@ -17,13 +17,13 @@
 package com.phonepe.sentinelai.workflow.agent.sentinel.tools;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import com.phonepe.sentinelai.workflow.models.tools.BaseToolDefinition;
 import com.phonepe.sentinelai.workflow.models.tools.ToolParameter;
 import com.phonepe.sentinelai.workflow.models.tools.ToolParameterType;
-import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import lombok.experimental.UtilityClass;
 import lombok.extern.slf4j.Slf4j;
@@ -54,10 +54,11 @@ public class JsonSchemaUtils {
      * Creates a schema compatible with OpenAI function calling API.
      *
      * @param toolDef Base tool definition containing parameters
+     * @param mapper  Jackson mapper used to construct the schema nodes
      * @return JsonNode representing the JSON Schema
      */
-    public JsonNode buildParameterSchema(final BaseToolDefinition toolDef) {
-        return buildParameterSchemaFromMap(toolDef.getParameters());
+    public JsonNode buildParameterSchema(final BaseToolDefinition toolDef, final ObjectMapper mapper) {
+        return buildParameterSchemaFromMap(toolDef.getParameters(), mapper);
     }
 
     /**
@@ -65,17 +66,19 @@ public class JsonSchemaUtils {
      * Creates a schema compatible with OpenAI function calling API.
      *
      * @param parameters Map of parameter names to parameter definitions
+     * @param mapper     Jackson mapper used to construct the schema nodes
      * @return JsonNode representing the JSON Schema
      */
-    public JsonNode buildParameterSchemaFromMap(final Map<String, ? extends ToolParameter> parameters) {
-        final var schema = SerDe.getMapper().createObjectNode();
+    public JsonNode buildParameterSchemaFromMap(final Map<String, ? extends ToolParameter> parameters,
+                                                final ObjectMapper mapper) {
+        final var schema = mapper.createObjectNode();
         schema.put(TYPE_FIELD, OBJECT_TYPE);
 
         // Azure OpenAI requires additionalProperties to be false
         schema.put(ADDITIONAL_PROPERTIES_FIELD, false);
 
-        final var properties = SerDe.getMapper().createObjectNode();
-        final var required = SerDe.getMapper().createArrayNode();
+        final var properties = mapper.createObjectNode();
+        final var required = mapper.createArrayNode();
 
         // Extract parameters from map
         if (!Objects.isNull(parameters) && !parameters.isEmpty()) {
@@ -105,7 +108,7 @@ public class JsonSchemaUtils {
                                       final ObjectNode properties,
                                       final ArrayNode required) {
 
-        final var paramSchema = SerDe.getMapper().createObjectNode();
+        final var paramSchema = properties.objectNode();
 
         // Get JSON Schema type from enum
         final var paramType = Objects.isNull(paramDef.type())

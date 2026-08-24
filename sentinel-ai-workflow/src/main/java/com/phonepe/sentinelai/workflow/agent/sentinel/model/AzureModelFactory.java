@@ -16,6 +16,8 @@
 
 package com.phonepe.sentinelai.workflow.agent.sentinel.model;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import io.github.sashirestela.cleverclient.client.OkHttpClientAdapter;
 import io.github.sashirestela.openai.SimpleOpenAIAzure;
 
@@ -24,7 +26,6 @@ import com.phonepe.sentinelai.models.SimpleOpenAIModel;
 import com.phonepe.sentinelai.models.SimpleOpenAIModelOptions;
 import com.phonepe.sentinelai.workflow.models.model.AzureModelSource;
 import com.phonepe.sentinelai.workflow.models.model.ModelConfig;
-import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,6 +39,7 @@ import okhttp3.OkHttpClient;
 public class AzureModelFactory implements WorkflowModelFactory {
 
     private final OkHttpClient httpClient;
+    private final ObjectMapper mapper;
 
     @Override
     public Model createModel(final ModelConfig modelConfig) {
@@ -48,14 +50,14 @@ public class AzureModelFactory implements WorkflowModelFactory {
                 .baseUrl(source.getBaseUrl())
                 .apiKey(source.getApiKey())
                 .apiVersion(source.getApiVersion())
-                .objectMapper(SerDe.getMapper())
+                .objectMapper(mapper)
                 .clientAdapter(new OkHttpClientAdapter(httpClient))
                 .build();
 
         return new SimpleOpenAIModel<>(
                                        source.getName(), // deployment name
                                        azureClient,
-                                       SerDe.getMapper(),
+                                       mapper,
                                        SimpleOpenAIModelOptions.builder()
                                                .toolChoice(SimpleOpenAIModelOptions.ToolChoice.AUTO)
                                                .build()

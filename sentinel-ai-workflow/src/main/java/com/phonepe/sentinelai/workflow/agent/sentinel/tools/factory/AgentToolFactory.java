@@ -16,6 +16,8 @@
 
 package com.phonepe.sentinelai.workflow.agent.sentinel.tools.factory;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import com.phonepe.sentinelai.core.tools.ExecutableTool;
 import com.phonepe.sentinelai.core.tools.ExternalTool;
 import com.phonepe.sentinelai.core.tools.ToolDefinition;
@@ -44,6 +46,7 @@ public class AgentToolFactory extends BaseToolFactory<AgentToolDefinition> {
     private static final String PARAM_SCHEMA_DESCRIPTION_SUFFIX = " agent";
 
     private final AgentToolExecutor agentToolExecutor;
+    private final ObjectMapper mapper;
 
     @Override
     public AgentCapabilityType getCapabilityType() {
@@ -62,7 +65,7 @@ public class AgentToolFactory extends BaseToolFactory<AgentToolDefinition> {
         final var context = new AgentToolContext((AgentToolDefinition) toolDef);
         final var toolName = toolDef.getName();
         final var toolId = toolDef.getId();
-        final var paramSchema = JsonSchemaUtils.buildParameterSchema(toolDef);
+        final var paramSchema = JsonSchemaUtils.buildParameterSchema(toolDef, mapper);
         final var effectiveDescription = Objects.requireNonNullElseGet(
                                                                        toolDef.getDescription(),
                                                                        () -> TOOL_DESCRIPTION_PREFIX + toolName

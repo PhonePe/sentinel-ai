@@ -17,6 +17,7 @@
 package com.phonepe.sentinelai.workflow.engine.expression;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.burt.jmespath.JmesPath;
 import io.burt.jmespath.jackson.JacksonRuntime;
@@ -24,7 +25,6 @@ import io.burt.jmespath.jackson.JacksonRuntime;
 import org.apache.commons.lang3.StringUtils;
 
 import com.phonepe.sentinelai.workflow.models.expression.ExpressionLanguage;
-import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -45,9 +45,11 @@ public class JMESPathEvaluator implements JsonNodeExpressionEvaluator {
                                                                          "(?<=\\.|^)([a-zA-Z_][a-zA-Z0-9_]*(?:-[a-zA-Z0-9_]+)+)(?=\\.|$|\\[)");
 
     private final JmesPath<JsonNode> jmesPath;
+    private final ObjectMapper mapper;
 
-    public JMESPathEvaluator() {
+    public JMESPathEvaluator(final ObjectMapper mapper) {
         this.jmesPath = new JacksonRuntime();
+        this.mapper = mapper;
     }
 
     /**
@@ -62,7 +64,7 @@ public class JMESPathEvaluator implements JsonNodeExpressionEvaluator {
     @Override
     public JsonNode evaluate(final String expression, final JsonNode context) {
         if (StringUtils.isEmpty(expression)) {
-            return SerDe.getMapper().nullNode();
+            return mapper.nullNode();
         }
         try {
             final var normalised = quoteHyphenatedIdentifiers(expression);
@@ -71,7 +73,7 @@ public class JMESPathEvaluator implements JsonNodeExpressionEvaluator {
         }
         catch (final Exception e) {
             log.warn("Failed to evaluate JMESPath expression: {}", expression, e);
-            return SerDe.getMapper().nullNode();
+            return mapper.nullNode();
         }
     }
 

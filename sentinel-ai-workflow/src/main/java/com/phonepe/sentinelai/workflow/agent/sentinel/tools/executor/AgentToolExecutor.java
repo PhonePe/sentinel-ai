@@ -16,10 +16,11 @@
 
 package com.phonepe.sentinelai.workflow.agent.sentinel.tools.executor;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import com.phonepe.sentinelai.core.errors.ErrorType;
 import com.phonepe.sentinelai.core.tools.ExternalTool;
 import com.phonepe.sentinelai.workflow.engine.node.plugins.AgentPluginExecutor;
-import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,6 +40,7 @@ public class AgentToolExecutor implements ToolExecutor<AgentToolContext> {
     private static final String AGENT_TOOL_ERROR_PREFIX = "Agent tool execution error: ";
 
     private final AgentPluginExecutor agentPluginExecutor;
+    private final ObjectMapper mapper;
 
     @Override
     public ExternalTool.ExternalToolResponse execute(final AgentToolContext context, final String arguments) {
@@ -48,7 +50,7 @@ public class AgentToolExecutor implements ToolExecutor<AgentToolContext> {
         try {
             log.debug(AGENT_EXECUTE_LOG, toolName, arguments);
 
-            final var argsNode = SerDe.getMapper().readTree(arguments);
+            final var argsNode = mapper.readTree(arguments);
             final var requestNode = argsNode.has(REQUEST_FIELD)
                     ? argsNode.get(REQUEST_FIELD)
                     : argsNode;
@@ -66,13 +68,11 @@ public class AgentToolExecutor implements ToolExecutor<AgentToolContext> {
                 );
             }
 
-            final var outputJson = SerDe.getMapper().writeValueAsString(
-                                                                        Objects.requireNonNullElseGet(
-                                                                                                      output.data(),
-                                                                                                      () -> SerDe
-                                                                                                              .getMapper()
-                                                                                                              .createObjectNode()
-                                                                        )
+            final var outputJson = mapper.writeValueAsString(
+                                                             Objects.requireNonNullElseGet(
+                                                                                           output.data(),
+                                                                                           mapper::createObjectNode
+                                                             )
             );
             log.debug(AGENT_EXECUTION_SUCCESS_LOG, toolName, outputJson);
 

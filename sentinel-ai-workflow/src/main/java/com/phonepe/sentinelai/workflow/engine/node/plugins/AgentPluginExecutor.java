@@ -17,6 +17,7 @@
 package com.phonepe.sentinelai.workflow.engine.node.plugins;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.phonepe.sentinelai.workflow.engine.agent.AgentFactory;
 import com.phonepe.sentinelai.workflow.engine.agent.WorkflowAgent;
@@ -29,7 +30,6 @@ import com.phonepe.sentinelai.workflow.errors.WorkflowErrorType;
 import com.phonepe.sentinelai.workflow.errors.WorkflowException;
 import com.phonepe.sentinelai.workflow.models.node.AgentNode;
 import com.phonepe.sentinelai.workflow.models.plugin.AgentPluginConfig;
-import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import lombok.RequiredArgsConstructor;
 
@@ -43,6 +43,7 @@ public class AgentPluginExecutor extends PluginExecutor<AgentPluginConfig, Workf
 
     private final AgentFactory agentFactory;
     private final TemplateResolverRegistry resolverRegistry;
+    private final ObjectMapper mapper;
 
     @Override
     public WorkflowAgentOutput<JsonNode> execute(final AgentPluginConfig config, final JsonNode inputData) {
@@ -59,12 +60,12 @@ public class AgentPluginExecutor extends PluginExecutor<AgentPluginConfig, Workf
 
         final JsonNode inputData;
         if (bodyTemplate != null) {
-            final var evalContext = WorkflowExecutionContextUtils.buildEvaluationContext(context);
+            final var evalContext = WorkflowExecutionContextUtils.buildEvaluationContext(context, mapper);
             final var resolver = resolverRegistry.getResolver(bodyTemplate.getResolverType());
             inputData = resolver.resolve(bodyTemplate, evalContext);
         }
         else {
-            inputData = SerDe.getMapper().createObjectNode();
+            inputData = mapper.createObjectNode();
         }
 
         return execute(config, inputData);

@@ -17,6 +17,7 @@
 package com.phonepe.sentinelai.workflow.engine.node.executors;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.phonepe.sentinelai.workflow.engine.node.models.NodeExecutionContext;
 import com.phonepe.sentinelai.workflow.engine.node.plugins.AgentPluginExecutor;
@@ -26,7 +27,6 @@ import com.phonepe.sentinelai.workflow.models.NodeExecutionData;
 import com.phonepe.sentinelai.workflow.models.node.AgentNode;
 import com.phonepe.sentinelai.workflow.models.node.NodeType;
 import com.phonepe.sentinelai.workflow.models.plugin.AgentPluginConfig;
-import com.phonepe.sentinelai.workflow.utils.SerDe;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -48,6 +48,7 @@ public class AgentNodeExecutor implements NodeExecutor {
     private static final String SUCCESS_FIELD = "success";
 
     private final AgentPluginExecutor agentPluginExecutor;
+    private final ObjectMapper mapper;
 
     @Override
     public NodeExecutionData<JsonNode> execute(final NodeExecutionContext context) {
@@ -78,18 +79,17 @@ public class AgentNodeExecutor implements NodeExecutor {
                     : Objects.requireNonNullElse(error.message(), "Unknown agent error");
             log.error("Agent {} returned error: {}", config.id(), errorMessage);
             return NodeExecutionData.<JsonNode>builder()
-                    .data(SerDe.getMapper().createObjectNode()
+                    .data(mapper.createObjectNode()
                             .put(ERROR_FIELD, errorMessage)
                             .put(SUCCESS_FIELD, false))
                     .build();
         }
 
-        final var rawData = Objects.requireNonNullElseGet(
-                                                          agentOutput.data(),
-                                                          () -> SerDe.getMapper().createObjectNode());
+        final var rawData = Objects.requireNonNullElseGet(agentOutput.data(),
+                                                          mapper::createObjectNode);
 
         return NodeExecutionData.<JsonNode>builder()
-                .data(SerDe.tryParseJsonText(rawData))
+                .data(rawData)
                 .build();
     }
 

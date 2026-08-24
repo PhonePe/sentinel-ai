@@ -27,7 +27,7 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 /**
- * Workflow node that executes a Kargo agent.
+ * Workflow node that executes an agent.
  *
  * <p>{@code bodyTemplate} lives here — not inside {@link AgentPluginConfig} — because
  * it is a workflow-execution concern: it binds prior node outputs into this agent's

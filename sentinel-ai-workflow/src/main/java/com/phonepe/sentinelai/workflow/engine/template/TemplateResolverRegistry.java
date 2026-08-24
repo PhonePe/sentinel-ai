@@ -17,35 +17,24 @@
 package com.phonepe.sentinelai.workflow.engine.template;
 
 import com.phonepe.sentinelai.workflow.errors.WorkflowErrorType;
-import com.phonepe.sentinelai.workflow.errors.WorkflowException;
+import com.phonepe.sentinelai.workflow.framework.Registry;
 import com.phonepe.sentinelai.workflow.models.node.TemplateResolverType;
 
-import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * Registry for resolving {@link TemplateResolver} by {@link TemplateResolverType}.
  */
-public class TemplateResolverRegistry {
-
-    private final Map<TemplateResolverType, TemplateResolver> resolversByType;
+public class TemplateResolverRegistry extends Registry<TemplateResolverType, TemplateResolver> {
 
     public TemplateResolverRegistry(final Set<TemplateResolver> resolvers) {
-
-        this.resolversByType = resolvers.stream()
-                .collect(Collectors.toMap(TemplateResolver::type, Function.identity()));
+        super(resolvers,
+              TemplateResolver::type,
+              WorkflowErrorType.TEMPLATE_RESOLUTION_FAILURE,
+              type -> "No template resolver registered for type: " + type);
     }
 
     public TemplateResolver getResolver(final TemplateResolverType type) {
-
-        final var resolver = resolversByType.get(type);
-        if (Objects.isNull(resolver)) {
-            throw WorkflowException.raise(WorkflowErrorType.TEMPLATE_RESOLUTION_FAILURE,
-                                          "No template resolver registered for type: " + type);
-        }
-        return resolver;
+        return get(type);
     }
 }

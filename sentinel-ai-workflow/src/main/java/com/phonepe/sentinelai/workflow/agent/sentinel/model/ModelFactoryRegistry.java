@@ -61,8 +61,7 @@ public class ModelFactoryRegistry {
         return createRuntimeModel(modelConfig, defaultModel);
     }
 
-    private Model createRuntimeModel(
-                                     final ModelConfig modelConfig,
+    private Model createRuntimeModel(final ModelConfig modelConfig,
                                      final Model defaultModel) {
 
         for (final var factory : modelFactories) {
@@ -83,8 +82,7 @@ public class ModelFactoryRegistry {
         return defaultModel;
     }
 
-    private Model resolveByModelId(
-                                   final String modelId,
+    private Model resolveByModelId(final String modelId,
                                    final Model defaultModel) {
 
         return modelRegistry.getModel(modelId).orElse(defaultModel);
