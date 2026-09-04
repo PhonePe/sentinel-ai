@@ -33,7 +33,7 @@ stages:
   script:
     - apt-get update -y
     - apt-get install npm nodejs -y
-    - npm install --ignore-scripts --no-fund -dd @modelcontextprotocol/server-everything@2025.11.25 express-rate-limit@8.6.1 hono@4.12.34
+    - npm install --ignore-scripts --no-fund -dd @modelcontextprotocol/server-everything@2025.11.25 express-rate-limit@8.6.1 hono@4.12.34 ip-address@10.4.0 qs@6.15.3
   artifacts:
     paths:
       - .npm/
