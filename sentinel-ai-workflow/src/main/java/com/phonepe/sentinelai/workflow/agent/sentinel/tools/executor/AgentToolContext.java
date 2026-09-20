@@ -16,13 +16,20 @@
 
 package com.phonepe.sentinelai.workflow.agent.sentinel.tools.executor;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
+import com.phonepe.sentinelai.core.agent.AgentRunContext;
 import com.phonepe.sentinelai.workflow.models.tools.AgentToolDefinition;
 
 /**
  * Context for agent tool execution.
  * Contains the AgentToolDefinition which includes both tool metadata and agent configuration.
  */
-public record AgentToolContext(AgentToolDefinition toolDefinition) implements ToolExecutionContext {
+public record AgentToolContext(
+        AgentToolDefinition toolDefinition,
+        JsonNode inputData,
+        AgentRunContext<?> parentRunContext
+) implements ToolExecutionContext {
 
     @Override
     public String toolId() {

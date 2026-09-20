@@ -62,7 +62,7 @@ public class AgentToolFactory extends BaseToolFactory<AgentToolDefinition> {
     protected ExecutableTool buildTool(final BaseToolDefinition toolDef) {
 
         log.info(TOOL_CREATE_LOG, toolDef.getName(), toolDef.getId());
-        final var context = new AgentToolContext((AgentToolDefinition) toolDef);
+        final var agentToolDefinition = (AgentToolDefinition) toolDef;
         final var toolName = toolDef.getName();
         final var toolId = toolDef.getId();
         final var paramSchema = JsonSchemaUtils.buildParameterSchema(toolDef, mapper);
@@ -82,7 +82,12 @@ public class AgentToolFactory extends BaseToolFactory<AgentToolDefinition> {
         return new ExternalTool(
                                 toolDefinition,
                                 paramSchema,
-                                (toolContext, toolIdParam, arguments) -> agentToolExecutor.execute(context, arguments)
+                                (toolContext, toolIdParam, arguments) -> agentToolExecutor.execute(
+                                                                                                   new AgentToolContext(
+                                                                                                                        agentToolDefinition,
+                                                                                                                        parseInput(mapper,
+                                                                                                                                   arguments),
+                                                                                                                        toolContext))
         );
     }
 

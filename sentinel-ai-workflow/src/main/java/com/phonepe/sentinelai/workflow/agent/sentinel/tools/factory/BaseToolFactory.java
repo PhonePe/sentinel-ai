@@ -16,7 +16,13 @@
 
 package com.phonepe.sentinelai.workflow.agent.sentinel.tools.factory;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import com.phonepe.sentinelai.core.tools.ExecutableTool;
+import com.phonepe.sentinelai.workflow.errors.WorkflowErrorType;
+import com.phonepe.sentinelai.workflow.errors.WorkflowException;
 import com.phonepe.sentinelai.workflow.models.tools.AgentCapabilityConfig;
 import com.phonepe.sentinelai.workflow.models.tools.BaseToolDefinition;
 
@@ -62,6 +68,17 @@ abstract class BaseToolFactory<T extends BaseToolDefinition> implements ToolFact
 
     /** Extract the typed tool definitions from the capability config. */
     protected abstract List<T> getTools(AgentCapabilityConfig config);
+
+    protected JsonNode parseInput(final ObjectMapper mapper, final String arguments) {
+        try {
+            return mapper.readTree(arguments);
+        }
+        catch (JsonProcessingException e) {
+            throw WorkflowException.propagate(WorkflowErrorType.INVALID_INPUT,
+                                              e,
+                                              "Invalid JSON tool arguments");
+        }
+    }
 
     private ExecutableTool getOrCreate(final String toolId, final Supplier<ExecutableTool> creator) {
         return toolCache.computeIfAbsent(toolId, ignored -> creator.get());

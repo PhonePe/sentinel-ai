@@ -23,6 +23,7 @@ import com.phonepe.sentinelai.configuredagents.ConfiguredAgent;
 import com.phonepe.sentinelai.core.agent.AgentInput;
 import com.phonepe.sentinelai.core.agent.AgentSetup;
 import com.phonepe.sentinelai.core.errors.ErrorType;
+import com.phonepe.sentinelai.core.errors.SentinelError;
 import com.phonepe.sentinelai.workflow.engine.agent.WorkflowAgent;
 import com.phonepe.sentinelai.workflow.engine.agent.model.WorkflowAgentError;
 import com.phonepe.sentinelai.workflow.engine.agent.model.WorkflowAgentInput;
@@ -32,7 +33,6 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.HashMap;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
@@ -54,12 +54,6 @@ public class SentinelAgent implements WorkflowAgent<JsonNode, JsonNode> {
     private static final String EXECUTION_ERROR_LOG = "Error executing Sentinel agent id={}";
     private static final String EXECUTION_ERROR_TYPE = "EXECUTION_ERROR";
     private static final String EXECUTION_ERROR_MESSAGE_PREFIX = "Agent execution failed: ";
-    private static final String INPUT_TOKENS_KEY = "inputTokens";
-    private static final String OUTPUT_TOKENS_KEY = "outputTokens";
-    private static final String TOTAL_TOKENS_KEY = "totalTokens";
-    private static final String MESSAGE_COUNT_KEY = "messageCount";
-    private static final String NEW_MESSAGE_COUNT_KEY = "newMessageCount";
-
     private final String id;
     @Getter
     private final String description;
@@ -77,8 +71,7 @@ public class SentinelAgent implements WorkflowAgent<JsonNode, JsonNode> {
                 .exceptionally(throwable -> {
                     log.error(EXECUTION_ERROR_LOG, id, throwable);
                     return WorkflowAgentOutput.<JsonNode>builder()
-                            .error(WorkflowAgentError.error(
-                                                            EXECUTION_ERROR_TYPE,
+                            .error(WorkflowAgentError.error(EXECUTION_ERROR_TYPE,
                                                             EXECUTION_ERROR_MESSAGE_PREFIX + throwable.getMessage(),
                                                             throwable.toString()))
                             .build();
@@ -93,7 +86,7 @@ public class SentinelAgent implements WorkflowAgent<JsonNode, JsonNode> {
     /**
      * Convert Sentinel error to workflow agent error format.
      */
-    private WorkflowAgentError convertError(final com.phonepe.sentinelai.core.errors.SentinelError sentinelError) {
+    private WorkflowAgentError convertError(final SentinelError sentinelError) {
         if (Objects.isNull(sentinelError) || ErrorType.SUCCESS.equals(sentinelError.getErrorType())) {
             return WorkflowAgentError.success();
         }
@@ -112,26 +105,12 @@ public class SentinelAgent implements WorkflowAgent<JsonNode, JsonNode> {
 
         final var workflowError = convertError(sentinelOutput.getError());
 
-        final var usage = new HashMap<String, Object>();
-        if (!Objects.isNull(sentinelOutput.getUsage())) {
-            usage.put(INPUT_TOKENS_KEY, sentinelOutput.getUsage().getRequestTokens());
-            usage.put(OUTPUT_TOKENS_KEY, sentinelOutput.getUsage().getResponseTokens());
-            usage.put(TOTAL_TOKENS_KEY, sentinelOutput.getUsage().getTotalTokens());
-        }
-
-        final var metadata = new HashMap<String, Object>();
-        if (!Objects.isNull(sentinelOutput.getAllMessages())) {
-            metadata.put(MESSAGE_COUNT_KEY, sentinelOutput.getAllMessages().size());
-        }
-        if (!Objects.isNull(sentinelOutput.getNewMessages())) {
-            metadata.put(NEW_MESSAGE_COUNT_KEY, sentinelOutput.getNewMessages().size());
-        }
-
         return WorkflowAgentOutput.<JsonNode>builder()
                 .data(sentinelOutput.getData())
                 .error(workflowError)
-                .usage(usage)
-                .metadata(metadata)
+                .newMessages(sentinelOutput.getNewMessages())
+                .allMessages(sentinelOutput.getAllMessages())
+                .usage(sentinelOutput.getUsage())
                 .build();
     }
 
@@ -145,6 +124,9 @@ public class SentinelAgent implements WorkflowAgent<JsonNode, JsonNode> {
 
         return AgentInput.<JsonNode>builder()
                 .request(workflowInput.request())
+                .facts(workflowInput.facts())
+                .requestMetadata(workflowInput.requestMetadata())
+                .oldMessages(workflowInput.oldMessages())
                 .agentSetup(agentSetup)
                 .build();
     }

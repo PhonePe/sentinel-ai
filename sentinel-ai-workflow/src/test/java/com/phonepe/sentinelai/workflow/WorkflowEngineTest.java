@@ -21,6 +21,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.Test;
 
+import com.phonepe.sentinelai.core.agent.AgentRequestMetadata;
 import com.phonepe.sentinelai.core.utils.JsonUtils;
 import com.phonepe.sentinelai.workflow.engine.node.executors.CustomNodeHandler;
 import com.phonepe.sentinelai.workflow.engine.node.models.NodeExecutionContext;
@@ -35,8 +36,10 @@ import com.phonepe.sentinelai.workflow.models.node.HandlebarsTemplate;
 import com.phonepe.sentinelai.workflow.models.node.NodeType;
 import com.phonepe.sentinelai.workflow.models.node.TransformNode;
 import com.phonepe.sentinelai.workflow.models.node.WorkflowNode;
+import com.phonepe.sentinelai.workflow.models.options.AgentNodeExecutionOptions;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -149,5 +152,26 @@ class WorkflowEngineTest {
         assertEquals(ExecutionStatus.COMPLETED, result.getStatus());
         final var bOut = result.getContext().getNodeOutputs().get("b").data();
         assertEquals("hi alice", MAPPER.valueToTree(bOut).get("greeting").asText());
+    }
+
+    @Test
+    void shouldRetainExecutionOptions() {
+        final var engine = WorkflowEngine.builder().objectMapper(MAPPER).build();
+        final var graph = WorkflowGraph.builder()
+                .templateId("wf").name("wf").description("d").active(true)
+                .entryNodeId("start")
+                .nodes(List.of(transform("start", "{}")))
+                .edges(List.of())
+                .createdAt(0L).updatedAt(0L)
+                .build();
+        final var metadata = AgentRequestMetadata.builder().sessionId("session").build();
+        final var options = AgentNodeExecutionOptions.builder().requestMetadata(metadata).build();
+
+        final var result = engine.execute(graph,
+                                          NodeExecutionData.builder().data(MAPPER.createObjectNode()).build(),
+                                          Map.of("agent", options));
+
+        assertEquals(Map.of("agent", options), result.getContext().getNodeOptions());
+        assertEquals("wf", result.getContext().getTemplateId());
     }
 }

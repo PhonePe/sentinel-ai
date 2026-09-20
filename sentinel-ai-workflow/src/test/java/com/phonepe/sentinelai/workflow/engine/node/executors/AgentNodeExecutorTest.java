@@ -21,6 +21,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.junit.jupiter.api.Test;
 
+import com.phonepe.sentinelai.core.agentmessages.AgentMessage;
+import com.phonepe.sentinelai.core.model.ModelUsageStats;
 import com.phonepe.sentinelai.core.utils.JsonUtils;
 import com.phonepe.sentinelai.workflow.engine.agent.model.WorkflowAgentError;
 import com.phonepe.sentinelai.workflow.engine.agent.model.WorkflowAgentOutput;
@@ -28,14 +30,18 @@ import com.phonepe.sentinelai.workflow.engine.node.models.NodeExecutionContext;
 import com.phonepe.sentinelai.workflow.engine.node.plugins.AgentPluginExecutor;
 import com.phonepe.sentinelai.workflow.errors.WorkflowErrorType;
 import com.phonepe.sentinelai.workflow.errors.WorkflowException;
+import com.phonepe.sentinelai.workflow.models.AgentNodeExecutionMetadata;
 import com.phonepe.sentinelai.workflow.models.WorkflowExecutionContext;
 import com.phonepe.sentinelai.workflow.models.node.AgentNode;
 import com.phonepe.sentinelai.workflow.models.node.NodeType;
 import com.phonepe.sentinelai.workflow.models.node.TransformNode;
 import com.phonepe.sentinelai.workflow.models.plugin.AgentPluginConfig;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -124,23 +130,39 @@ class AgentNodeExecutorTest {
     @Test
     void shouldReturnAgentDataOnSuccess() {
         final JsonNode data = MAPPER.createObjectNode().put("answer", "42");
+        final var newMessage = mock(AgentMessage.class);
+        final var oldMessage = mock(AgentMessage.class);
+        final var usage = new ModelUsageStats().incrementTotalTokens(15);
         when(pluginExecutor.execute(any(AgentPluginConfig.class), any(NodeExecutionContext.class)))
                 .thenReturn(WorkflowAgentOutput.<JsonNode>builder()
                         .data(data)
                         .error(WorkflowAgentError.success())
+                        .newMessages(List.of(newMessage))
+                        .allMessages(List.of(oldMessage, newMessage))
+                        .usage(usage)
                         .build());
         final var node = AgentNode.builder().id("a").type(NodeType.AGENT).config(config()).build();
 
         final var result = executor.execute(contextFor(node));
 
         assertEquals("42", result.data().get("answer").asText());
+        final var metadata = (AgentNodeExecutionMetadata) result.metadata();
+        assertEquals(List.of(newMessage), metadata.newMessages());
+        assertEquals(List.of(oldMessage, newMessage), metadata.allMessages());
+        assertSame(usage, metadata.usage());
+        assertTrue(metadata.error().isSuccess());
     }
 
     @Test
     void shouldReturnErrorPayloadWhenAgentFails() {
+        final var message = mock(AgentMessage.class);
+        final var usage = new ModelUsageStats().incrementTotalTokens(3);
         when(pluginExecutor.execute(any(AgentPluginConfig.class), any(NodeExecutionContext.class)))
                 .thenReturn(WorkflowAgentOutput.<JsonNode>builder()
                         .error(WorkflowAgentError.error("BOOM", "kaboom"))
+                        .newMessages(List.of(message))
+                        .allMessages(List.of(message))
+                        .usage(usage)
                         .build());
         final var node = AgentNode.builder().id("a").type(NodeType.AGENT).config(config()).build();
 
@@ -148,6 +170,11 @@ class AgentNodeExecutorTest {
 
         assertFalse(result.data().get("success").asBoolean());
         assertEquals("kaboom", result.data().get("error").asText());
+        final var metadata = (AgentNodeExecutionMetadata) result.metadata();
+        assertEquals(List.of(message), metadata.newMessages());
+        assertSame(usage, metadata.usage());
+        assertEquals("BOOM", metadata.error().errorType());
+        assertEquals("kaboom", metadata.error().message());
     }
 
     @Test

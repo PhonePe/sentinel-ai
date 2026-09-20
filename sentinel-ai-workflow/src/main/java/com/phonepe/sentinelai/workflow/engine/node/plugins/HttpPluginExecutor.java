@@ -16,10 +16,10 @@
 
 package com.phonepe.sentinelai.workflow.engine.node.plugins;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.jknack.handlebars.JsonNodeValueResolver;
 
+import com.phonepe.sentinelai.workflow.agent.sentinel.tools.executor.HttpToolContext;
 import com.phonepe.sentinelai.workflow.engine.http.HttpCallExecutor;
 import com.phonepe.sentinelai.workflow.engine.http.HttpRequestBuilder;
 import com.phonepe.sentinelai.workflow.engine.http.HttpResponse;
@@ -49,7 +49,7 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 @RequiredArgsConstructor
-public class HttpPluginExecutor extends PluginExecutor<HttpPluginConfig, HttpResponse> {
+public class HttpPluginExecutor extends PluginExecutor<HttpPluginConfig, HttpResponse, HttpToolContext> {
 
     private final HandleBarsService handleBarsService;
     private final HttpCallExecutor httpCallExecutor;
@@ -60,9 +60,9 @@ public class HttpPluginExecutor extends PluginExecutor<HttpPluginConfig, HttpRes
      * Argument-based execution (agent HTTP tools).
      */
     @Override
-    public HttpResponse execute(final HttpPluginConfig config, final JsonNode arguments) {
+    public HttpResponse execute(final HttpPluginConfig config, final HttpToolContext context) {
 
-        final var requestSpec = HttpRequestBuilder.fromHttpPluginConfigWithArgs(config, arguments, mapper);
+        final var requestSpec = HttpRequestBuilder.fromHttpPluginConfigWithArgs(config, context.inputData(), mapper);
 
         return httpCallExecutor.execute(config, requestSpec);
     }

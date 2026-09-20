@@ -23,11 +23,15 @@ import lombok.Builder;
  * Parameterised so that built-in nodes carry {@code JsonNode} while custom nodes
  * can carry any typed object directly.
  *
- * @param data output data produced by this node. Built-in nodes use {@code JsonNode};
- *             custom nodes may use any domain object.
- * @param <T>  the type of the output data
+ * @param data     output data produced by this node. Built-in nodes use {@code JsonNode};
+ *                 custom nodes may use any domain object.
+ * @param metadata node-type-specific execution metadata, when available
+ * @param <T>      the type of the output data
  */
 @Builder
-public record NodeExecutionData<T>(T data) {
+public record NodeExecutionData<T>(
+        T data,
+        NodeExecutionMetadata metadata
+) {
 
 }

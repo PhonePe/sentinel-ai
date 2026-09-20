@@ -55,7 +55,6 @@ public class HttpToolFactory extends BaseToolFactory<HttpToolDefinition> {
     @Override
     protected ExecutableTool buildTool(final BaseToolDefinition toolDef) {
 
-        final var context = new HttpToolContext(toolDef);
         final var paramSchema = JsonSchemaUtils.buildParameterSchema(toolDef, mapper);
         final var toolDefinition = ToolDefinition.builder()
                 .id(toolDef.getId())
@@ -68,7 +67,11 @@ public class HttpToolFactory extends BaseToolFactory<HttpToolDefinition> {
         return new ExternalTool(
                                 toolDefinition,
                                 paramSchema,
-                                (toolContext, toolIdParam, arguments) -> httpToolExecutor.execute(context, arguments)
+                                (toolContext, toolIdParam, arguments) -> httpToolExecutor.execute(
+                                                                                                 new HttpToolContext(
+                                                                                                                     toolDef,
+                                                                                                                     parseInput(mapper,
+                                                                                                                                arguments)))
         );
     }
 

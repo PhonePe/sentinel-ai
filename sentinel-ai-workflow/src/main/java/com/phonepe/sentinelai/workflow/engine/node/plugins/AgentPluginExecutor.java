@@ -19,6 +19,8 @@ package com.phonepe.sentinelai.workflow.engine.node.plugins;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import com.phonepe.sentinelai.core.agent.AgentRequestMetadata;
+import com.phonepe.sentinelai.workflow.agent.sentinel.tools.executor.AgentToolContext;
 import com.phonepe.sentinelai.workflow.engine.agent.AgentFactory;
 import com.phonepe.sentinelai.workflow.engine.agent.WorkflowAgent;
 import com.phonepe.sentinelai.workflow.engine.agent.model.WorkflowAgentInput;
@@ -29,6 +31,7 @@ import com.phonepe.sentinelai.workflow.engine.utils.WorkflowExecutionContextUtil
 import com.phonepe.sentinelai.workflow.errors.WorkflowErrorType;
 import com.phonepe.sentinelai.workflow.errors.WorkflowException;
 import com.phonepe.sentinelai.workflow.models.node.AgentNode;
+import com.phonepe.sentinelai.workflow.models.options.AgentNodeExecutionOptions;
 import com.phonepe.sentinelai.workflow.models.plugin.AgentPluginConfig;
 
 import lombok.RequiredArgsConstructor;
@@ -39,18 +42,14 @@ import java.util.concurrent.ExecutionException;
  * Shared execution for agent plugins across nodes and tools.
  */
 @RequiredArgsConstructor
-public class AgentPluginExecutor extends PluginExecutor<AgentPluginConfig, WorkflowAgentOutput<JsonNode>> {
+public class AgentPluginExecutor
+        extends PluginExecutor<AgentPluginConfig, WorkflowAgentOutput<JsonNode>, AgentToolContext> {
+
+    private static final String REQUEST_FIELD = "request";
 
     private final AgentFactory agentFactory;
     private final TemplateResolverRegistry resolverRegistry;
     private final ObjectMapper mapper;
-
-    @Override
-    public WorkflowAgentOutput<JsonNode> execute(final AgentPluginConfig config, final JsonNode inputData) {
-
-        final var agent = agentFactory.<JsonNode, JsonNode>createAgent(config);
-        return executeAgent(agent, inputData);
-    }
 
     @Override
     public WorkflowAgentOutput<JsonNode> execute(final AgentPluginConfig config, final NodeExecutionContext context) {
@@ -68,14 +67,57 @@ public class AgentPluginExecutor extends PluginExecutor<AgentPluginConfig, Workf
             inputData = mapper.createObjectNode();
         }
 
-        return execute(config, inputData);
+        final var agent = agentFactory.<JsonNode, JsonNode>createAgent(config);
+        final var executionContext = context.getExecutionContext();
+        final var nodeOptions = executionContext == null
+                ? null
+                : executionContext.getNodeOptions().get(node.getId());
+        if (nodeOptions != null && !(nodeOptions instanceof AgentNodeExecutionOptions)) {
+            throw WorkflowException.raise(WorkflowErrorType.INVALID_INPUT,
+                                          "Expected agent execution options for node: " + node.getId());
+        }
+        final var options = nodeOptions == null
+                ? AgentNodeExecutionOptions.empty()
+                : (AgentNodeExecutionOptions) nodeOptions;
+        final var templateId = executionContext == null
+                ? null
+                : executionContext.getTemplateId();
+        return executeAgent(agent, inputData, options, templateId, node.getId());
+    }
+
+    /**
+     * Execute an agent invoked as a tool while preserving its parent run metadata.
+     */
+    @Override
+    public WorkflowAgentOutput<JsonNode> execute(final AgentPluginConfig config,
+                                                 final AgentToolContext context) {
+        final var agent = agentFactory.<JsonNode, JsonNode>createAgent(config);
+        final var arguments = context.inputData();
+        final var inputData = arguments.has(REQUEST_FIELD)
+                ? arguments.get(REQUEST_FIELD)
+                : arguments;
+        final var parentContext = context.parentRunContext();
+        final var parentMetadata = parentContext == null
+                ? null
+                : parentContext.getRequestMetadata();
+        final var options = AgentNodeExecutionOptions.builder()
+                .requestMetadata(toolScopedMetadata(parentMetadata, context.toolId()))
+                .build();
+        return executeAgent(agent, inputData, options, null, null);
     }
 
     private WorkflowAgentOutput<JsonNode> executeAgent(final WorkflowAgent<JsonNode, JsonNode> agent,
-                                                       final JsonNode inputData) {
+                                                       final JsonNode inputData,
+                                                       final AgentNodeExecutionOptions options,
+                                                       final String templateId,
+                                                       final String nodeId) {
 
+        final var resolvedOptions = options == null ? AgentNodeExecutionOptions.empty() : options;
         final var agentInput = WorkflowAgentInput.<JsonNode>builder()
                 .request(inputData)
+                .requestMetadata(nodeScopedMetadata(resolvedOptions.getRequestMetadata(), templateId, nodeId))
+                .facts(resolvedOptions.getFacts())
+                .oldMessages(resolvedOptions.getOldMessages())
                 .build();
         try {
             return agent.executeAsync(agentInput).get();
@@ -89,5 +131,41 @@ public class AgentPluginExecutor extends PluginExecutor<AgentPluginConfig, Workf
         catch (final ExecutionException e) {
             throw WorkflowException.propagate(WorkflowErrorType.AGENT_EXECUTION_FAILURE, e, "Agent execution failed");
         }
+    }
+
+    private AgentRequestMetadata nodeScopedMetadata(final AgentRequestMetadata metadata,
+                                                    final String templateId,
+                                                    final String nodeId) {
+        if (metadata == null) {
+            return null;
+        }
+        final var sessionId = metadata.getSessionId();
+        final var nodeSessionId = sessionId == null || sessionId.isBlank() || templateId == null || nodeId == null
+                ? sessionId
+                : "%s:%s:%s".formatted(sessionId, templateId, nodeId);
+        return AgentRequestMetadata.builder()
+                .sessionId(nodeSessionId)
+                .runId(metadata.getRunId())
+                .userId(metadata.getUserId())
+                .customParams(metadata.getCustomParams())
+                .usageStats(metadata.getUsageStats())
+                .build();
+    }
+
+    private AgentRequestMetadata toolScopedMetadata(final AgentRequestMetadata metadata,
+                                                    final String toolId) {
+        if (metadata == null) {
+            return null;
+        }
+        final var sessionId = metadata.getSessionId();
+        final var toolSessionId = sessionId == null || sessionId.isBlank()
+                ? sessionId
+                : "%s:tool:%s".formatted(sessionId, toolId);
+        return AgentRequestMetadata.builder()
+                .sessionId(toolSessionId)
+                .userId(metadata.getUserId())
+                .customParams(metadata.getCustomParams())
+                .usageStats(metadata.getUsageStats())
+                .build();
     }
 }

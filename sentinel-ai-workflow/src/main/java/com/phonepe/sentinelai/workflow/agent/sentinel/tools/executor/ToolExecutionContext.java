@@ -16,7 +16,11 @@
 
 package com.phonepe.sentinelai.workflow.agent.sentinel.tools.executor;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
 public interface ToolExecutionContext {
 
     String toolId();
+
+    JsonNode inputData();
 }

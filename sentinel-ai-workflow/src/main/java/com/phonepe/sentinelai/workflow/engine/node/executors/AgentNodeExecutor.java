@@ -23,6 +23,7 @@ import com.phonepe.sentinelai.workflow.engine.node.models.NodeExecutionContext;
 import com.phonepe.sentinelai.workflow.engine.node.plugins.AgentPluginExecutor;
 import com.phonepe.sentinelai.workflow.errors.WorkflowErrorType;
 import com.phonepe.sentinelai.workflow.errors.WorkflowException;
+import com.phonepe.sentinelai.workflow.models.AgentNodeExecutionMetadata;
 import com.phonepe.sentinelai.workflow.models.NodeExecutionData;
 import com.phonepe.sentinelai.workflow.models.node.AgentNode;
 import com.phonepe.sentinelai.workflow.models.node.NodeType;
@@ -71,6 +72,10 @@ public class AgentNodeExecutor implements NodeExecutor {
         log.info("Executing agent node: {} with agentId: {}", agentNode.getId(), config.id());
 
         final var agentOutput = agentPluginExecutor.execute(config, context);
+        final var metadata = new AgentNodeExecutionMetadata(agentOutput.newMessages(),
+                                                            agentOutput.allMessages(),
+                                                            agentOutput.usage(),
+                                                            agentOutput.error());
 
         if (!agentOutput.isSuccess()) {
             final var error = agentOutput.error();
@@ -82,6 +87,7 @@ public class AgentNodeExecutor implements NodeExecutor {
                     .data(mapper.createObjectNode()
                             .put(ERROR_FIELD, errorMessage)
                             .put(SUCCESS_FIELD, false))
+                    .metadata(metadata)
                     .build();
         }
 
@@ -90,6 +96,7 @@ public class AgentNodeExecutor implements NodeExecutor {
 
         return NodeExecutionData.<JsonNode>builder()
                 .data(rawData)
+                .metadata(metadata)
                 .build();
     }
 

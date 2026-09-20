@@ -22,10 +22,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import com.phonepe.sentinelai.configuredagents.ConfiguredAgent;
+import com.phonepe.sentinelai.core.agent.AgentRequestMetadata;
+import com.phonepe.sentinelai.core.agent.Fact;
+import com.phonepe.sentinelai.core.agent.FactList;
 import com.phonepe.sentinelai.core.agent.AgentInput;
 import com.phonepe.sentinelai.core.agent.AgentOutput;
+import com.phonepe.sentinelai.core.agentmessages.AgentMessage;
 import com.phonepe.sentinelai.core.errors.ErrorType;
 import com.phonepe.sentinelai.core.errors.SentinelError;
+import com.phonepe.sentinelai.core.model.ModelUsageStats;
 import com.phonepe.sentinelai.core.utils.JsonUtils;
 import com.phonepe.sentinelai.workflow.engine.agent.model.WorkflowAgentInput;
 
@@ -34,6 +39,7 @@ import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -69,7 +75,14 @@ class SentinelAgentTest {
     void shouldConvertSuccessfulOutput() throws Exception {
         final var configuredAgent = mock(ConfiguredAgent.class);
         final JsonNode data = MAPPER.createObjectNode().put("answer", "42");
-        final AgentOutput<JsonNode> output = AgentOutput.success(data, List.of(), List.of(), null);
+        final var newMessage = mock(AgentMessage.class);
+        final var oldMessage = mock(AgentMessage.class);
+        final var usage = new ModelUsageStats().incrementRequestTokens(10).incrementResponseTokens(5);
+        final AgentOutput<JsonNode> output = AgentOutput.success(
+                                                                    data,
+                                                                    List.of(newMessage),
+                                                                    List.of(oldMessage, newMessage),
+                                                                    usage);
         when(configuredAgent.executeAsync(any())).thenReturn(CompletableFuture.completedFuture(output));
 
         final var agent = new SentinelAgent("id-1", "d", configuredAgent, MAPPER);
@@ -77,6 +90,9 @@ class SentinelAgentTest {
 
         assertTrue(result.isSuccess());
         assertEquals("42", result.data().get("answer").asText());
+        assertEquals(List.of(newMessage), result.newMessages());
+        assertEquals(List.of(oldMessage, newMessage), result.allMessages());
+        assertSame(usage, result.usage());
     }
 
     @Test
@@ -116,5 +132,31 @@ class SentinelAgentTest {
 
         @SuppressWarnings("unchecked") final AgentInput<JsonNode> captured = captor.getValue();
         assertEquals("hi", captured.getRequest().get("q").asText());
+    }
+
+    @Test
+    void shouldPassMemoryContextThroughToConfiguredAgent() throws Exception {
+        final var configuredAgent = mock(ConfiguredAgent.class);
+        final AgentOutput<JsonNode> output = AgentOutput.success(MAPPER.createObjectNode(), List.of(), List.of(), null);
+        final var captor = org.mockito.ArgumentCaptor.forClass(AgentInput.class);
+        when(configuredAgent.executeAsync(captor.capture()))
+                .thenReturn(CompletableFuture.completedFuture(output));
+        final var metadata = AgentRequestMetadata.builder().sessionId("session").userId("user").build();
+        final var fact = new FactList("customer", List.of(new Fact("tier", "gold")));
+        final var message = mock(AgentMessage.class);
+        final var workflowInput = WorkflowAgentInput.<JsonNode>builder()
+                .request(MAPPER.createObjectNode())
+                .requestMetadata(metadata)
+                .facts(List.of(fact))
+                .oldMessages(List.of(message))
+                .build();
+
+        final var agent = new SentinelAgent("id-1", "d", configuredAgent, MAPPER);
+        agent.executeAsync(workflowInput).get();
+
+        @SuppressWarnings("unchecked") final AgentInput<JsonNode> captured = captor.getValue();
+        assertEquals(metadata, captured.getRequestMetadata());
+        assertEquals(List.of(fact), captured.getFacts());
+        assertEquals(List.of(message), captured.getOldMessages());
     }
 }

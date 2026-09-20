@@ -20,5 +20,5 @@ import com.phonepe.sentinelai.core.tools.ExternalTool;
 
 public interface ToolExecutor<T extends ToolExecutionContext> {
 
-    ExternalTool.ExternalToolResponse execute(T context, String arguments);
+    ExternalTool.ExternalToolResponse execute(T context);
 }

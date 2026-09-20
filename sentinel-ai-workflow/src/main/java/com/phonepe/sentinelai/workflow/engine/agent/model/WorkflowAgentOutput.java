@@ -16,26 +16,31 @@
 
 package com.phonepe.sentinelai.workflow.engine.agent.model;
 
+import com.phonepe.sentinelai.core.agentmessages.AgentMessage;
+import com.phonepe.sentinelai.core.model.ModelUsageStats;
+
 import lombok.Builder;
 
-import java.util.Map;
+import java.util.List;
 import java.util.Objects;
 
 /**
- * Generic output from workflow agents. Library-agnostic wrapper for agent output data.
+ * Generic output from workflow agents, including conversation history and model usage.
  *
  * @param <T>      Output data type
  * @param data     The actual output data from the agent. Null if there was an error.
  * @param error    Error information if execution failed. Null if execution was successful.
- * @param usage    Usage statistics (tokens, cost, etc.) if available.
- * @param metadata Additional metadata about the execution.
+ * @param newMessages messages generated during this agent invocation.
+ * @param allMessages complete conversation history, including the new messages.
+ * @param usage    Model usage statistics if available.
  */
 @Builder
 public record WorkflowAgentOutput<T>(
         T data,
         WorkflowAgentError error,
-        Map<String, Object> usage,
-        Map<String, Object> metadata
+        List<AgentMessage> newMessages,
+        List<AgentMessage> allMessages,
+        ModelUsageStats usage
 ) {
 
     /**

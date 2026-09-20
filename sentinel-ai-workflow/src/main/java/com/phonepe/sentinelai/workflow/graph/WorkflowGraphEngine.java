@@ -49,6 +49,7 @@ import com.phonepe.sentinelai.workflow.models.graph.WorkflowGraph;
 import com.phonepe.sentinelai.workflow.models.node.NodeRunRecord;
 import com.phonepe.sentinelai.workflow.models.node.NodeRunStatus;
 import com.phonepe.sentinelai.workflow.models.node.WorkflowNode;
+import com.phonepe.sentinelai.workflow.models.options.NodeExecutionOptions;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -107,7 +108,20 @@ public class WorkflowGraphEngine {
      * @return the completed (or failed / paused) execution record
      */
     public WorkflowExecution execute(final WorkflowGraph template, final NodeExecutionData<?> initialData) {
+        return execute(template, initialData, Map.of());
+    }
 
+    /**
+     * Execute a workflow graph with initial data and optional agent context.
+     *
+     * @param template    the workflow graph to execute
+     * @param initialData initial node data
+     * @param nodeOptions runtime options indexed by node ID
+     * @return the completed (or failed / paused) execution record
+     */
+    public WorkflowExecution execute(final WorkflowGraph template,
+                                     final NodeExecutionData<?> initialData,
+                                     final Map<String, NodeExecutionOptions> nodeOptions) {
         validator.validate(template);
 
         final var executionId = UUID.randomUUID().toString();
@@ -116,6 +130,8 @@ public class WorkflowGraphEngine {
                 .status(ExecutionStatus.RUNNING)
                 .nodeOutputs(new HashMap<>())
                 .workflowData(new HashMap<>())
+                .nodeOptions(new HashMap<>(Objects.requireNonNullElseGet(nodeOptions, Map::of)))
+                .templateId(template.templateId())
                 .build();
 
         context.getNodeOutputs().put(INPUT_NODE_ID, initialData);

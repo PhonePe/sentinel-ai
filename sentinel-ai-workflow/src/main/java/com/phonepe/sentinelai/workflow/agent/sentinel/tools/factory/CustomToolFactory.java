@@ -55,7 +55,7 @@ public class CustomToolFactory extends BaseToolFactory<CustomToolDefinition> {
     @Override
     protected ExecutableTool buildTool(final BaseToolDefinition toolDef) {
 
-        final var context = new CustomToolContext((CustomToolDefinition) toolDef);
+        final var customToolDefinition = (CustomToolDefinition) toolDef;
         final var paramSchema = JsonSchemaUtils.buildParameterSchema(toolDef, mapper);
         final var toolDefinition = ToolDefinition.builder()
                 .id(toolDef.getId())
@@ -68,7 +68,11 @@ public class CustomToolFactory extends BaseToolFactory<CustomToolDefinition> {
         return new ExternalTool(
                                 toolDefinition,
                                 paramSchema,
-                                (ctx, toolId, arguments) -> customToolExecutor.execute(context, arguments)
+                                (toolContext, toolId, arguments) -> customToolExecutor.execute(
+                                                                                               new CustomToolContext(
+                                                                                                                      customToolDefinition,
+                                                                                                                      parseInput(mapper,
+                                                                                                                                 arguments)))
         );
     }
 

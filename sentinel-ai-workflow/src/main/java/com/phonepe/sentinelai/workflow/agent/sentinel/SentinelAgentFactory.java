@@ -34,7 +34,6 @@ import com.phonepe.sentinelai.workflow.models.model.ModelConfig;
 import com.phonepe.sentinelai.workflow.models.plugin.AgentPluginConfig;
 import com.phonepe.sentinelai.workflow.models.tools.AgentCapabilityConfig;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.List;
@@ -55,7 +54,6 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>Internal Sentinel agents are cached by id string to avoid redundant construction.</p>
  */
 @Slf4j
-@RequiredArgsConstructor
 public class SentinelAgentFactory implements AgentFactory {
 
     private static final String CREATE_LOG = "Creating Sentinel AI agent: id={} capabilities={}";
@@ -65,11 +63,28 @@ public class SentinelAgentFactory implements AgentFactory {
     private final ModelFactoryRegistry modelFactoryRegistry;
     private final ToolBoxBuilder toolBoxBuilder;
     private final ObjectMapper mapper;
+    private final List<SentinelAgentExtensionSupplier> extensionSuppliers;
 
     /**
      * Cache keyed by agent id to avoid rebuilding unchanged ConfiguredAgent instances.
      */
     private final Map<String, ConfiguredAgent> sentinelAgentCache = new ConcurrentHashMap<>();
+
+    public SentinelAgentFactory(final ModelFactoryRegistry modelFactoryRegistry,
+                                final ToolBoxBuilder toolBoxBuilder,
+                                final ObjectMapper mapper) {
+        this(modelFactoryRegistry, toolBoxBuilder, mapper, List.of());
+    }
+
+    public SentinelAgentFactory(final ModelFactoryRegistry modelFactoryRegistry,
+                                final ToolBoxBuilder toolBoxBuilder,
+                                final ObjectMapper mapper,
+                                final List<SentinelAgentExtensionSupplier> extensionSuppliers) {
+        this.modelFactoryRegistry = modelFactoryRegistry;
+        this.toolBoxBuilder = toolBoxBuilder;
+        this.mapper = mapper;
+        this.extensionSuppliers = List.copyOf(Objects.requireNonNullElseGet(extensionSuppliers, List::of));
+    }
 
     // ─────────────────────────────────────────────────────────
     // AgentFactory implementation
@@ -95,7 +110,8 @@ public class SentinelAgentFactory implements AgentFactory {
                                                      config.inputSchema(),
                                                      config.outputSchema(),
                                                      config.capabilities(),
-                                                     config.modelConfiguration()
+                                                     config.modelConfiguration(),
+                                                     config
         );
 
         final var workflowAgent = new SentinelAgent(
@@ -113,14 +129,15 @@ public class SentinelAgentFactory implements AgentFactory {
     // Internal builders
     // ─────────────────────────────────────────────────────────
 
-    private ConfiguredAgent buildSentinelAgent(
+    private synchronized ConfiguredAgent buildSentinelAgent(
                                                final String id,
                                                final String description,
                                                final String prompt,
                                                final JsonNode inputSchema,
                                                final JsonNode outputSchema,
                                                final List<AgentCapabilityConfig> capabilities,
-                                               final ModelConfig modelConfig) {
+                                               final ModelConfig modelConfig,
+                                               final AgentPluginConfig pluginConfig) {
 
         final var cached = sentinelAgentCache.get(id);
         if (!Objects.isNull(cached)) {
@@ -150,6 +167,10 @@ public class SentinelAgentFactory implements AgentFactory {
         final var composingToolBox = Objects.isNull(toolBoxes) || toolBoxes.isEmpty()
                 ? new ComposingToolBox(List.of(), Set.of())
                 : new ComposingToolBox(toolBoxes, Set.of());
+        final var extensions = extensionSuppliers.stream()
+                .map(supplier -> Objects.requireNonNull(supplier.create(pluginConfig),
+                                                        "Agent extension supplier returned null"))
+                .toList();
 
         final var agentConfiguration = AgentConfiguration.builder()
                 .agentName(id)
@@ -162,7 +183,7 @@ public class SentinelAgentFactory implements AgentFactory {
 
         final var sentinelAgent = new ConfiguredAgent(
                                                       agentConfiguration,
-                                                      List.of(),
+                                                      extensions,
                                                       composingToolBox,
                                                       agentSetup
         );

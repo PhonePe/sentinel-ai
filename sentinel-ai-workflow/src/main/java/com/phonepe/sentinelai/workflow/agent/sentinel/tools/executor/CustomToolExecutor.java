@@ -59,7 +59,7 @@ public class CustomToolExecutor implements ToolExecutor<CustomToolContext> {
     }
 
     @Override
-    public ExternalTool.ExternalToolResponse execute(final CustomToolContext context, final String arguments) {
+    public ExternalTool.ExternalToolResponse execute(final CustomToolContext context) {
 
         final var toolDef = context.toolDefinition();
         final var handler = handlers.get(toolDef.getCustomType());
@@ -71,6 +71,6 @@ public class CustomToolExecutor implements ToolExecutor<CustomToolContext> {
         }
 
         log.debug("Executing custom tool: {} (customType: {})", toolDef.getName(), toolDef.getCustomType());
-        return handler.execute(toolDef, arguments);
+        return handler.execute(toolDef, context.inputData().toString());
     }
 }

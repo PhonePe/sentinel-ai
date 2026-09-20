@@ -16,28 +16,27 @@
 
 package com.phonepe.sentinelai.workflow.engine.node.plugins;
 
-import com.fasterxml.jackson.databind.JsonNode;
-
+import com.phonepe.sentinelai.workflow.agent.sentinel.tools.executor.ToolExecutionContext;
 import com.phonepe.sentinelai.workflow.engine.node.models.NodeExecutionContext;
 
 /**
  * Base class for plugin executors that provides a consistent two-method contract:
  * <ol>
- * <li>{@link #execute(Object, JsonNode)} — direct execution with pre-resolved JSON input.</li>
+ * <li>{@link #execute(Object, ToolExecutionContext)} — tool execution with invocation-scoped input.</li>
  * <li>{@link #execute(Object, NodeExecutionContext)} — context-aware execution where the
  * implementation resolves any required field values from the workflow execution context.</li>
  * </ol>
  *
  * @param <C> plugin config type (e.g. {@code HttpPluginConfig}, {@code AgentPluginConfig})
  * @param <R> result type (e.g. {@code HttpResponse}, {@code WorkflowAgentOutput<JsonNode>})
+ * @param <T> tool execution context type
  */
-public abstract class PluginExecutor<C, R> {
+public abstract class PluginExecutor<C, R, T extends ToolExecutionContext> {
 
     /**
-     * Execute the plugin using pre-resolved JSON as input data / arguments. Used by tool executors that
-     * already have the raw arguments from the caller.
+     * Execute the plugin using an invocation-scoped tool context.
      */
-    public abstract R execute(C config, JsonNode inputData);
+    public abstract R execute(C config, T context);
 
     /**
      * Execute the plugin by deriving the required input from the node execution context. Used by node

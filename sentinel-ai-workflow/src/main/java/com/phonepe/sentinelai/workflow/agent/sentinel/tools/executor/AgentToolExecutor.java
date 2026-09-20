@@ -31,7 +31,6 @@ import java.util.Objects;
 @RequiredArgsConstructor
 public class AgentToolExecutor implements ToolExecutor<AgentToolContext> {
 
-    private static final String REQUEST_FIELD = "request";
     private static final String AGENT_EXECUTE_LOG = "Executing agent {} as tool with arguments: {}";
     private static final String AGENT_EXECUTION_FAILED_LOG = "Agent {} execution failed: {}";
     private static final String AGENT_EXECUTION_ERROR_PREFIX = "Agent execution failed: ";
@@ -43,18 +42,13 @@ public class AgentToolExecutor implements ToolExecutor<AgentToolContext> {
     private final ObjectMapper mapper;
 
     @Override
-    public ExternalTool.ExternalToolResponse execute(final AgentToolContext context, final String arguments) {
+    public ExternalTool.ExternalToolResponse execute(final AgentToolContext context) {
 
         final var agentConfig = context.toolDefinition().getAgentPluginConfig();
         final var toolName = context.toolName();
         try {
-            log.debug(AGENT_EXECUTE_LOG, toolName, arguments);
-
-            final var argsNode = mapper.readTree(arguments);
-            final var requestNode = argsNode.has(REQUEST_FIELD)
-                    ? argsNode.get(REQUEST_FIELD)
-                    : argsNode;
-            final var output = agentPluginExecutor.execute(agentConfig, requestNode);
+            log.debug(AGENT_EXECUTE_LOG, toolName, context.inputData());
+            final var output = agentPluginExecutor.execute(agentConfig, context);
 
             if (!output.isSuccess()) {
                 final var error = output.error();

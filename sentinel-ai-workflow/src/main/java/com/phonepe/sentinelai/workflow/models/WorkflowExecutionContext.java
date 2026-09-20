@@ -18,6 +18,8 @@ package com.phonepe.sentinelai.workflow.models;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import com.phonepe.sentinelai.workflow.models.options.NodeExecutionOptions;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -70,6 +72,18 @@ public class WorkflowExecutionContext {
      */
     @NotNull
     private ExecutionStatus status;
+
+    /**
+     * Runtime options indexed by node ID.
+     */
+    @NotNull
+    @Builder.Default
+    private Map<String, NodeExecutionOptions> nodeOptions = new HashMap<>();
+
+    /**
+     * Workflow template ID used when deriving node-scoped agent session IDs.
+     */
+    private String templateId;
 
     /**
      * Tracks how many times each edge has been followed during this execution.

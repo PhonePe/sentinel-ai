@@ -22,6 +22,7 @@ import com.phonepe.sentinelai.core.model.Model;
 import com.phonepe.sentinelai.core.utils.JsonUtils;
 import com.phonepe.sentinelai.workflow.agent.sentinel.AgentFactoryHolder;
 import com.phonepe.sentinelai.workflow.agent.sentinel.SentinelAgentFactory;
+import com.phonepe.sentinelai.workflow.agent.sentinel.SentinelAgentExtensionSupplier;
 import com.phonepe.sentinelai.workflow.agent.sentinel.model.AzureModelFactory;
 import com.phonepe.sentinelai.workflow.agent.sentinel.model.ModelFactoryRegistry;
 import com.phonepe.sentinelai.workflow.agent.sentinel.model.ModelRegistry;
@@ -119,6 +120,7 @@ public final class WorkflowEngine {
         private final List<CustomNodeHandler> customNodeHandlers = new ArrayList<>();
         private final List<CustomToolHandler> customToolHandlers = new ArrayList<>();
         private final List<Consumer<WorkflowEvent>> eventConsumers = new ArrayList<>();
+        private final List<SentinelAgentExtensionSupplier> agentExtensionSuppliers = new ArrayList<>();
         private final List<TemplateResolver> templateResolvers = new ArrayList<>();
         private final List<BooleanExpressionEvaluator> expressionEvaluators = new ArrayList<>();
         private final Map<String, Model> preRegisteredModels = new LinkedHashMap<>();
@@ -135,6 +137,18 @@ public final class WorkflowEngine {
          */
         public Builder addEventConsumer(final Consumer<WorkflowEvent> consumer) {
             this.eventConsumers.add(consumer);
+            return this;
+        }
+
+        /**
+         * Register a supplier that creates a fresh extension for every Sentinel workflow agent.
+         * Suppliers are ignored when a custom {@link #agentFactory(AgentFactory)} is configured.
+         *
+         * @param supplier extension supplier
+         * @return this builder
+         */
+        public Builder addAgentExtensionSupplier(final SentinelAgentExtensionSupplier supplier) {
+            this.agentExtensionSuppliers.add(Objects.requireNonNull(supplier, "supplier"));
             return this;
         }
 
@@ -182,7 +196,7 @@ public final class WorkflowEngine {
                                                                     mapper);
 
             // Tool layer — all tool executors are constructed here, uniformly.
-            final var httpToolExecutor = new HttpToolExecutor(httpPluginExecutor, mapper);
+            final var httpToolExecutor = new HttpToolExecutor(httpPluginExecutor);
             final var agentToolExecutor = new AgentToolExecutor(agentPluginExecutor, mapper);
             final var customToolExecutor = new CustomToolExecutor(customToolHandlers);
             final var toolBoxBuilder = getToolBoxBuilder(httpToolExecutor,
@@ -300,7 +314,10 @@ public final class WorkflowEngine {
                                                                              new OpenAIModelFactory(modelClient,
                                                                                                     mapper)));
 
-            return new SentinelAgentFactory(modelFactoryRegistry, toolBoxBuilder, mapper);
+            return new SentinelAgentFactory(modelFactoryRegistry,
+                                            toolBoxBuilder,
+                                            mapper,
+                                            List.copyOf(agentExtensionSuppliers));
         }
 
         private HttpPluginExecutor getHttpPluginExecutor(final HandleBarsService handleBarsService,
