@@ -23,6 +23,7 @@ import com.phonepe.sentinelai.workflow.errors.WorkflowErrorType;
 import com.phonepe.sentinelai.workflow.errors.WorkflowException;
 import com.phonepe.sentinelai.workflow.models.NodeExecutionData;
 import com.phonepe.sentinelai.workflow.models.node.CustomNode;
+import com.phonepe.sentinelai.workflow.models.node.CustomNodeConfig;
 import com.phonepe.sentinelai.workflow.models.node.NodeType;
 import com.phonepe.sentinelai.workflow.models.node.TransformNode;
 
@@ -58,16 +59,18 @@ class CustomNodeExecutorTest {
     }
 
     /**
-     * Minimal concrete {@link CustomNode} for dispatch tests.
+     * Minimal concrete {@link CustomNodeConfig} for dispatch tests.
      */
-    private static final class TestCustomNode extends CustomNode {
+    private static final class TestCustomNodeConfig extends CustomNodeConfig {
     }
 
     private static CustomNode customNode(final String id, final String customType) {
-        final var node = new TestCustomNode();
+        final var config = new TestCustomNodeConfig();
+        config.setConfigType(customType);
+        final var node = new CustomNode();
         node.setId(id);
         node.setType(NodeType.CUSTOM);
-        node.setCustomType(customType);
+        node.setConfig(config);
         return node;
     }
 

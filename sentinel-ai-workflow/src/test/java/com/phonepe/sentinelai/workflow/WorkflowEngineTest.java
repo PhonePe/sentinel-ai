@@ -32,6 +32,7 @@ import com.phonepe.sentinelai.workflow.models.edge.WorkflowEdge;
 import com.phonepe.sentinelai.workflow.models.expression.ExpressionLanguage;
 import com.phonepe.sentinelai.workflow.models.graph.WorkflowGraph;
 import com.phonepe.sentinelai.workflow.models.node.CustomNode;
+import com.phonepe.sentinelai.workflow.models.node.CustomNodeConfig;
 import com.phonepe.sentinelai.workflow.models.node.HandlebarsTemplate;
 import com.phonepe.sentinelai.workflow.models.node.NodeType;
 import com.phonepe.sentinelai.workflow.models.node.TransformNode;
@@ -61,12 +62,9 @@ class WorkflowEngineTest {
     }
 
     @JsonTypeName("echo")
-    static class EchoNode extends CustomNode {
-        @lombok.Builder
-        EchoNode(final String id, final NodeType type, final String customType) {
-            setId(id);
-            setType(type);
-            setCustomType(customType);
+    static class EchoConfig extends CustomNodeConfig {
+        EchoConfig() {
+            setConfigType("echo");
         }
     }
 
@@ -80,7 +78,7 @@ class WorkflowEngineTest {
 
     @Test
     void shouldDispatchCustomNodeHandler() {
-        MAPPER.registerSubtypes(EchoNode.class);
+        MAPPER.registerSubtypes(EchoConfig.class);
         final var engine = WorkflowEngine.builder()
                 .objectMapper(MAPPER)
                 .addCustomNodeHandler(new EchoHandler())
@@ -89,7 +87,7 @@ class WorkflowEngineTest {
         final var graph = WorkflowGraph.builder()
                 .templateId("wf").name("wf").description("d").active(true)
                 .entryNodeId("e")
-                .nodes(List.of(EchoNode.builder().id("e").type(NodeType.CUSTOM).customType("echo").build()))
+                .nodes(List.of(CustomNode.builder().id("e").type(NodeType.CUSTOM).config(new EchoConfig()).build()))
                 .edges(List.of())
                 .createdAt(0L).updatedAt(0L)
                 .build();

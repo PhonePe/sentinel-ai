@@ -65,14 +65,20 @@ public class CustomNodeExecutor implements NodeExecutor {
                                           "Expected CustomNode but got: " + context.getNode().getClass());
         }
 
-        final var handler = handlers.get(customNode.getCustomType());
-        if (handler == null) {
+        final var config = customNode.getConfig();
+        if (config == null) {
             throw WorkflowException.raise(WorkflowErrorType.INTERNAL_ERROR,
-                                          "No CustomNodeHandler registered for customType: " + customNode
-                                                  .getCustomType());
+                                          "No config present on custom node: " + customNode.getId());
         }
 
-        log.info("Executing custom node: {} (customType: {})", customNode.getId(), customNode.getCustomType());
+        final var handler = handlers.get(config.getConfigType());
+        if (handler == null) {
+            throw WorkflowException.raise(WorkflowErrorType.INTERNAL_ERROR,
+                                          "No CustomNodeHandler registered for customType: " + config
+                                                  .getConfigType());
+        }
+
+        log.info("Executing custom node: {} (customType: {})", customNode.getId(), config.getConfigType());
         return handler.execute(context);
     }
 

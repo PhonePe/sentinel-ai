@@ -16,9 +16,8 @@
 
 package com.phonepe.sentinelai.workflow.models.node;
 
-import com.fasterxml.jackson.annotation.JsonTypeInfo;
-
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -26,58 +25,28 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 /**
- * Abstract base for workflow nodes backed by a client-provided
+ * Workflow node backed by a client-provided
  * {@link com.phonepe.sentinelai.workflow.engine.node.executors.CustomNodeHandler}.
  * <p>
- * The {@code customType} field acts as both the handler-dispatch key and the Jackson
- * type discriminator. Clients must subclass this class, annotate it with
- * {@code @JsonTypeName("their-type")}, and register the subtype with the ObjectMapper
- * (e.g. via {@code mapper.registerSubtypes(SlackNode.class)} or a Jackson {@code Module}).
+ * Client-specific settings live in {@link CustomNodeConfig}, whose {@code configType} selects
+ * both the concrete config subtype and the handler that executes this node.
  * <p>
- * Example client subclass:
+ * JSON example:
  * <pre>{@code
- * @JsonTypeName("slack-notify")
- *
- * @Data
- * @SuperBuilder
- * @NoArgsConstructor
- * @AllArgsConstructor
- * @EqualsAndHashCode(callSuper = true)
- *                              public class SlackCustomNode extends CustomNode {
- *                              private String channel;
- *                              private String template;
- *                              }
- *                              }</pre>
- *                              <p>
- *                              JSON example:
- *                              <pre>{@code
- * {
- *   "type": "CUSTOM",
- *   "customType": "slack-notify",
- *   "channel": "#alerts",
- *   "template": "..."
- *                              }
- *                              }</pre>
+ * {"type": "CUSTOM", "id": "notify", "config": {"configType": "slack-notify", "channel": "#alerts"}}
+ * }</pre>
  */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
-@JsonTypeInfo(
-        use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.EXISTING_PROPERTY, property = "customType", visible = true
-)
-public abstract class CustomNode extends WorkflowNode {
+public class CustomNode extends WorkflowNode {
 
     /**
-     * Client-defined sub-type string. Serves as:
-     * <ol>
-     * <li>The Jackson type discriminator — must match the {@code @JsonTypeName} on the
-     * concrete subclass.</li>
-     * <li>The handler-dispatch key — must match
-     * {@code CustomNodeHandler#getCustomType()} for the intended executor.</li>
-     * </ol>
+     * Client-defined configuration for this node.
      */
-    @NotBlank
-    private String customType;
+    @Valid
+    @NotNull
+    private CustomNodeConfig config;
 }

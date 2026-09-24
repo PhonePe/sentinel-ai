@@ -38,8 +38,8 @@ import com.phonepe.sentinelai.workflow.models.node.CustomNode;
  *
  * @Override
  *           public NodeExecutionData<?> execute(NodeExecutionContext context) {
- *           CustomNode node = (CustomNode) context.getNode();
- *           // read node config, produce output ...
+ *           SlackNodeConfig config = (SlackNodeConfig) ((CustomNode) context.getNode()).getConfig();
+ *           // read config, produce output ...
  *           return NodeExecutionData.builder().data(myTypedObject).build();
  *           }
  *           }
@@ -50,15 +50,16 @@ public interface CustomNodeHandler {
     /**
      * Execute the custom node logic.
      *
-     * @param context execution context; cast {@code context.getNode()} to {@link CustomNode} to access the
-     *                typed config and {@code customType}.
+     * @param context execution context; cast {@code ((CustomNode) context.getNode()).getConfig()} to the
+     *                concrete {@link com.phonepe.sentinelai.workflow.models.node.CustomNodeConfig} subtype.
      * @return the output data produced by this node
      */
     NodeExecutionData<?> execute(NodeExecutionContext context);
 
     /**
-     * Unique string identifier for this handler. Must match the {@code customType} field on the
-     * {@link CustomNode} that this handler is intended to process.
+     * Unique string identifier for this handler. Must match the {@code configType} field on the
+     * {@link com.phonepe.sentinelai.workflow.models.node.CustomNodeConfig} that this handler is
+     * intended to process.
      *
      * @return non-null, non-blank custom type string
      */
