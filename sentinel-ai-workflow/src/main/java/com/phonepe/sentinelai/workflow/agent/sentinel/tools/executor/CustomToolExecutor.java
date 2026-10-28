@@ -71,6 +71,6 @@ public class CustomToolExecutor implements ToolExecutor<CustomToolContext> {
         }
 
         log.debug("Executing custom tool: {} (customType: {})", toolDef.getName(), toolDef.getCustomType());
-        return handler.execute(toolDef, context.inputData().toString());
+        return handler.execute(toolDef, context.inputData().toString(), context.runContext());
     }
 }

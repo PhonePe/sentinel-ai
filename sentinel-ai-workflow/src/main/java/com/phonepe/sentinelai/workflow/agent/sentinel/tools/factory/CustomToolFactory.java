@@ -71,8 +71,9 @@ public class CustomToolFactory extends BaseToolFactory<CustomToolDefinition> {
                                 (toolContext, toolId, arguments) -> customToolExecutor.execute(
                                                                                                new CustomToolContext(
                                                                                                                       customToolDefinition,
-                                                                                                                      parseInput(mapper,
-                                                                                                                                 arguments)))
+                                                                                                                       parseInput(mapper,
+                                                                                                                                  arguments),
+                                                                                                                       toolContext))
         );
     }
 

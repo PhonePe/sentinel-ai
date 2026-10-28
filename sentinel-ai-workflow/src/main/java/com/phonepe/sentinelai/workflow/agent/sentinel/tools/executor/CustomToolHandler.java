@@ -16,6 +16,7 @@
 
 package com.phonepe.sentinelai.workflow.agent.sentinel.tools.executor;
 
+import com.phonepe.sentinelai.core.agent.AgentRunContext;
 import com.phonepe.sentinelai.core.tools.ExternalTool;
 import com.phonepe.sentinelai.workflow.models.tools.CustomToolDefinition;
 
@@ -38,7 +39,7 @@ import com.phonepe.sentinelai.workflow.models.tools.CustomToolDefinition;
  *
  * @Override
  *           public ExternalTool.ExternalToolResponse execute(
- *           CustomToolDefinition toolDefinition, String jsonArguments) {
+ *           CustomToolDefinition toolDefinition, String jsonArguments, AgentRunContext<?> runContext) {
  *           // parse jsonArguments, send Slack message, return response
  *           return new ExternalTool.ExternalToolResponse("sent", ErrorType.SUCCESS);
  *           }
@@ -53,9 +54,12 @@ public interface CustomToolHandler {
      * @param toolDefinition the tool definition from the agent capability config,
      *                       and tool metadata
      * @param jsonArguments  JSON string of the arguments the LLM passed when calling the tool
+     * @param runContext     run context of the invoking agent (request metadata, run id); may be null
      * @return an {@link ExternalTool.ExternalToolResponse} with the result string and error type
      */
-    ExternalTool.ExternalToolResponse execute(CustomToolDefinition toolDefinition, String jsonArguments);
+    ExternalTool.ExternalToolResponse execute(CustomToolDefinition toolDefinition,
+                                              String jsonArguments,
+                                              AgentRunContext<?> runContext);
 
     /**
      * Unique string identifier for this handler.

@@ -130,6 +130,11 @@ public final class WorkflowEngine {
             return this;
         }
 
+        public Builder addCustomToolHandler(final CustomToolHandler handler) {
+            this.customToolHandlers.add(Objects.requireNonNull(handler, "handler"));
+            return this;
+        }
+
         /**
          * Register a consumer for {@link WorkflowEvent}s. Consumers are invoked synchronously, in
          * registration order, on the {@link WorkflowEventBus}. Use for persistence, metrics, tracing,
