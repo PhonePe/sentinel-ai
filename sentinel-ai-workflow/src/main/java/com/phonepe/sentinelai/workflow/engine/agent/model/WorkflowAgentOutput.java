@@ -27,12 +27,12 @@ import java.util.Objects;
 /**
  * Generic output from workflow agents, including conversation history and model usage.
  *
- * @param <T>      Output data type
- * @param data     The actual output data from the agent. Null if there was an error.
- * @param error    Error information if execution failed. Null if execution was successful.
+ * @param <T>         Output data type
+ * @param data        The actual output data from the agent. Null if there was an error.
+ * @param error       Error information if execution failed. Null if execution was successful.
  * @param newMessages messages generated during this agent invocation.
  * @param allMessages complete conversation history, including the new messages.
- * @param usage    Model usage statistics if available.
+ * @param usage       Model usage statistics if available.
  */
 @Builder
 public record WorkflowAgentOutput<T>(

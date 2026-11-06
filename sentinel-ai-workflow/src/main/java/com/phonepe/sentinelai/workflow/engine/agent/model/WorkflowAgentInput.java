@@ -28,14 +28,14 @@ import java.util.Map;
 /**
  * Generic input for workflow agents. Library-agnostic wrapper for agent input data.
  *
- * @param <T>       Input request type
- * @param request   The actual request data to process.
- * @param metadata  Additional metadata for the request.
- * @param sessionId Session identifier for conversation continuity (optional).
- * @param context   Additional context or facts to provide to the agent (optional).
+ * @param <T>             Input request type
+ * @param request         The actual request data to process.
+ * @param metadata        Additional metadata for the request.
+ * @param sessionId       Session identifier for conversation continuity (optional).
+ * @param context         Additional context or facts to provide to the agent (optional).
  * @param requestMetadata request identity and session metadata (optional)
- * @param facts explicit facts to provide to the agent (optional)
- * @param oldMessages explicit conversation history (optional)
+ * @param facts           explicit facts to provide to the agent (optional)
+ * @param oldMessages     explicit conversation history (optional)
  */
 @Builder
 public record WorkflowAgentInput<T>(

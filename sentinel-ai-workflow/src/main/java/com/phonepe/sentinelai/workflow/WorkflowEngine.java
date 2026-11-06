@@ -20,22 +20,22 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.phonepe.sentinelai.core.model.Model;
 import com.phonepe.sentinelai.core.utils.JsonUtils;
-import com.phonepe.sentinelai.workflow.agent.sentinel.AgentFactoryHolder;
-import com.phonepe.sentinelai.workflow.agent.sentinel.SentinelAgentFactory;
-import com.phonepe.sentinelai.workflow.agent.sentinel.SentinelAgentExtensionSupplier;
-import com.phonepe.sentinelai.workflow.agent.sentinel.model.AzureOpenAIModelFactory;
-import com.phonepe.sentinelai.workflow.agent.sentinel.model.ModelFactoryRegistry;
-import com.phonepe.sentinelai.workflow.agent.sentinel.model.ModelRegistry;
-import com.phonepe.sentinelai.workflow.agent.sentinel.model.OpenAIModelFactory;
-import com.phonepe.sentinelai.workflow.agent.sentinel.tools.executor.AgentToolExecutor;
-import com.phonepe.sentinelai.workflow.agent.sentinel.tools.executor.CustomToolExecutor;
-import com.phonepe.sentinelai.workflow.agent.sentinel.tools.executor.CustomToolHandler;
-import com.phonepe.sentinelai.workflow.agent.sentinel.tools.executor.HttpToolExecutor;
-import com.phonepe.sentinelai.workflow.agent.sentinel.tools.factory.AgentToolFactory;
-import com.phonepe.sentinelai.workflow.agent.sentinel.tools.factory.CustomToolFactory;
-import com.phonepe.sentinelai.workflow.agent.sentinel.tools.factory.HttpToolFactory;
-import com.phonepe.sentinelai.workflow.agent.sentinel.tools.factory.ToolBoxBuilder;
-import com.phonepe.sentinelai.workflow.agent.sentinel.tools.factory.ToolFactoryRegistry;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.AgentFactoryHolder;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.SentinelAgentExtensionSupplier;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.SentinelAgentFactory;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.model.AzureOpenAIModelFactory;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.model.ModelFactoryRegistry;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.model.ModelRegistry;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.model.OpenAIModelFactory;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.tools.executor.AgentToolExecutor;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.tools.executor.CustomToolExecutor;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.tools.executor.CustomToolHandler;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.tools.executor.HttpToolExecutor;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.tools.factory.AgentToolFactory;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.tools.factory.CustomToolFactory;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.tools.factory.HttpToolFactory;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.tools.factory.ToolBoxBuilder;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.tools.factory.ToolFactoryRegistry;
 import com.phonepe.sentinelai.workflow.engine.agent.AgentFactory;
 import com.phonepe.sentinelai.workflow.engine.event.WorkflowEvent;
 import com.phonepe.sentinelai.workflow.engine.event.WorkflowEventBus;
@@ -125,6 +125,18 @@ public final class WorkflowEngine {
         private final List<BooleanExpressionEvaluator> expressionEvaluators = new ArrayList<>();
         private final Map<String, Model> preRegisteredModels = new LinkedHashMap<>();
 
+        /**
+         * Register a supplier that creates a fresh extension for every Sentinel workflow agent.
+         * Suppliers are ignored when a custom {@link #agentFactory(AgentFactory)} is configured.
+         *
+         * @param supplier extension supplier
+         * @return this builder
+         */
+        public Builder addAgentExtensionSupplier(final SentinelAgentExtensionSupplier supplier) {
+            this.agentExtensionSuppliers.add(Objects.requireNonNull(supplier, "supplier"));
+            return this;
+        }
+
         public Builder addCustomNodeHandler(final CustomNodeHandler handler) {
             this.customNodeHandlers.add(handler);
             return this;
@@ -142,18 +154,6 @@ public final class WorkflowEngine {
          */
         public Builder addEventConsumer(final Consumer<WorkflowEvent> consumer) {
             this.eventConsumers.add(consumer);
-            return this;
-        }
-
-        /**
-         * Register a supplier that creates a fresh extension for every Sentinel workflow agent.
-         * Suppliers are ignored when a custom {@link #agentFactory(AgentFactory)} is configured.
-         *
-         * @param supplier extension supplier
-         * @return this builder
-         */
-        public Builder addAgentExtensionSupplier(final SentinelAgentExtensionSupplier supplier) {
-            this.agentExtensionSuppliers.add(Objects.requireNonNull(supplier, "supplier"));
             return this;
         }
 

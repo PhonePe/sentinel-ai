@@ -49,6 +49,13 @@ class WorkflowEngineTest {
 
     private static final ObjectMapper MAPPER = JsonUtils.createMapper();
 
+    @JsonTypeName("echo")
+    static class EchoConfig extends CustomNodeConfig {
+        EchoConfig() {
+            setConfigType("echo");
+        }
+    }
+
     static class EchoHandler implements CustomNodeHandler {
         @Override
         public NodeExecutionData<?> execute(final NodeExecutionContext context) {
@@ -58,13 +65,6 @@ class WorkflowEngineTest {
         @Override
         public String getCustomType() {
             return "echo";
-        }
-    }
-
-    @JsonTypeName("echo")
-    static class EchoConfig extends CustomNodeConfig {
-        EchoConfig() {
-            setConfigType("echo");
         }
     }
 
@@ -131,6 +131,27 @@ class WorkflowEngineTest {
     }
 
     @Test
+    void shouldRetainExecutionOptions() {
+        final var engine = WorkflowEngine.builder().objectMapper(MAPPER).build();
+        final var graph = WorkflowGraph.builder()
+                .templateId("wf").name("wf").description("d").active(true)
+                .entryNodeId("start")
+                .nodes(List.of(transform("start", "{}")))
+                .edges(List.of())
+                .createdAt(0L).updatedAt(0L)
+                .build();
+        final var metadata = AgentRequestMetadata.builder().sessionId("session").build();
+        final var options = AgentNodeExecutionOptions.builder().requestMetadata(metadata).build();
+
+        final var result = engine.execute(graph,
+                                          NodeExecutionData.builder().data(MAPPER.createObjectNode()).build(),
+                                          Map.of("agent", options));
+
+        assertEquals(Map.of("agent", options), result.getContext().getNodeOptions());
+        assertEquals("wf", result.getContext().getTemplateId());
+    }
+
+    @Test
     void shouldRunLinearTransformChain() throws Exception {
         final var engine = WorkflowEngine.builder().objectMapper(MAPPER).build();
         final var graph = WorkflowGraph.builder()
@@ -150,26 +171,5 @@ class WorkflowEngineTest {
         assertEquals(ExecutionStatus.COMPLETED, result.getStatus());
         final var bOut = result.getContext().getNodeOutputs().get("b").data();
         assertEquals("hi alice", MAPPER.valueToTree(bOut).get("greeting").asText());
-    }
-
-    @Test
-    void shouldRetainExecutionOptions() {
-        final var engine = WorkflowEngine.builder().objectMapper(MAPPER).build();
-        final var graph = WorkflowGraph.builder()
-                .templateId("wf").name("wf").description("d").active(true)
-                .entryNodeId("start")
-                .nodes(List.of(transform("start", "{}")))
-                .edges(List.of())
-                .createdAt(0L).updatedAt(0L)
-                .build();
-        final var metadata = AgentRequestMetadata.builder().sessionId("session").build();
-        final var options = AgentNodeExecutionOptions.builder().requestMetadata(metadata).build();
-
-        final var result = engine.execute(graph,
-                                          NodeExecutionData.builder().data(MAPPER.createObjectNode()).build(),
-                                          Map.of("agent", options));
-
-        assertEquals(Map.of("agent", options), result.getContext().getNodeOptions());
-        assertEquals("wf", result.getContext().getTemplateId());
     }
 }

@@ -20,7 +20,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.phonepe.sentinelai.core.agent.AgentRequestMetadata;
-import com.phonepe.sentinelai.workflow.agent.sentinel.tools.executor.AgentToolContext;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.tools.context.AgentToolContext;
 import com.phonepe.sentinelai.workflow.engine.agent.AgentFactory;
 import com.phonepe.sentinelai.workflow.engine.agent.WorkflowAgent;
 import com.phonepe.sentinelai.workflow.engine.agent.model.WorkflowAgentInput;
@@ -43,13 +43,35 @@ import java.util.concurrent.ExecutionException;
  */
 @RequiredArgsConstructor
 public class AgentPluginExecutor
-        extends PluginExecutor<AgentPluginConfig, WorkflowAgentOutput<JsonNode>, AgentToolContext> {
+        extends
+        PluginExecutor<AgentPluginConfig, WorkflowAgentOutput<JsonNode>, AgentToolContext> {
 
     private static final String REQUEST_FIELD = "request";
 
     private final AgentFactory agentFactory;
     private final TemplateResolverRegistry resolverRegistry;
     private final ObjectMapper mapper;
+
+    /**
+     * Execute an agent invoked as a tool while preserving its parent run metadata.
+     */
+    @Override
+    public WorkflowAgentOutput<JsonNode> execute(final AgentPluginConfig config,
+                                                 final AgentToolContext context) {
+        final var agent = agentFactory.<JsonNode, JsonNode>createAgent(config);
+        final var arguments = context.inputData();
+        final var inputData = arguments.has(REQUEST_FIELD)
+                ? arguments.get(REQUEST_FIELD)
+                : arguments;
+        final var parentContext = context.parentRunContext();
+        final var parentMetadata = parentContext == null
+                ? null
+                : parentContext.getRequestMetadata();
+        final var options = AgentNodeExecutionOptions.builder()
+                .requestMetadata(toolScopedMetadata(parentMetadata, context.toolId()))
+                .build();
+        return executeAgent(agent, inputData, options, null, null);
+    }
 
     @Override
     public WorkflowAgentOutput<JsonNode> execute(final AgentPluginConfig config, final NodeExecutionContext context) {
@@ -83,27 +105,6 @@ public class AgentPluginExecutor
                 ? null
                 : executionContext.getTemplateId();
         return executeAgent(agent, inputData, options, templateId, node.getId());
-    }
-
-    /**
-     * Execute an agent invoked as a tool while preserving its parent run metadata.
-     */
-    @Override
-    public WorkflowAgentOutput<JsonNode> execute(final AgentPluginConfig config,
-                                                 final AgentToolContext context) {
-        final var agent = agentFactory.<JsonNode, JsonNode>createAgent(config);
-        final var arguments = context.inputData();
-        final var inputData = arguments.has(REQUEST_FIELD)
-                ? arguments.get(REQUEST_FIELD)
-                : arguments;
-        final var parentContext = context.parentRunContext();
-        final var parentMetadata = parentContext == null
-                ? null
-                : parentContext.getRequestMetadata();
-        final var options = AgentNodeExecutionOptions.builder()
-                .requestMetadata(toolScopedMetadata(parentMetadata, context.toolId()))
-                .build();
-        return executeAgent(agent, inputData, options, null, null);
     }
 
     private WorkflowAgentOutput<JsonNode> executeAgent(final WorkflowAgent<JsonNode, JsonNode> agent,

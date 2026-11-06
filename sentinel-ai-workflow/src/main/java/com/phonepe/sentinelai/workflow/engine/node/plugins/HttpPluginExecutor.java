@@ -19,7 +19,7 @@ package com.phonepe.sentinelai.workflow.engine.node.plugins;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.jknack.handlebars.JsonNodeValueResolver;
 
-import com.phonepe.sentinelai.workflow.agent.sentinel.tools.executor.HttpToolContext;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.tools.context.HttpToolContext;
 import com.phonepe.sentinelai.workflow.engine.http.HttpCallExecutor;
 import com.phonepe.sentinelai.workflow.engine.http.HttpRequestBuilder;
 import com.phonepe.sentinelai.workflow.engine.http.HttpResponse;

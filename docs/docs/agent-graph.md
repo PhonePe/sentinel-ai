@@ -145,6 +145,11 @@ Only node business data is exposed here, not its execution metadata. Resume data
 
 An `AgentNode` combines an `AgentPluginConfig` with an optional input template:
 
+The Sentinel agent factory uses this configuration directly for agent identity, prompt, schemas, model,
+capabilities, cache version, and extension initialization.
+`SentinelModelUtils` centralizes conversion of workflow model configuration, settings, and output modes to
+their Sentinel AI equivalents.
+
 ```java
 final var reviewer = AgentNode.builder()
         .id("review")
@@ -210,8 +215,10 @@ Foundry or Azure ML deployments. Azure OpenAI `RESPONSES` is rejected rather tha
 to an unsupported endpoint.
 
 `version` is an optional cache revision for Sentinel-backed agents. Increment it whenever the agent plugin
-configuration changes; the factory reuses an agent only while its ID and version match. Configurations without a
-version are not cached. The version does not change the agent's ID.
+configuration changes; the factory reuses an agent only while its ID and version match, including when both
+versions are null. Configurations without a version are cached too; changing their configuration requires setting
+a new version or clearing the cache. Switching between null and a non-null version rebuilds the cached agent.
+The version does not change the agent's ID.
 Tool factories have a separate cache keyed by tool ID. If a tool definition changes, use a new tool ID or
 rebuild/explicitly clear the tool factory cache; bumping the agent version alone does not clear that cache.
 
@@ -382,6 +389,7 @@ and usage tracking metadata. Its session ID is derived from the parent agent ses
 <parent-agent-session-id>:tool:<tool-id>
 ```
 
+Tool context types live in `com.phonepe.sentinelai.workflow.agent.sentinel.tools.context`, separate from executors.
 Each tool invocation receives its own `ToolExecutionContext` containing the parsed JSON input. Agent tools use the
 specialized `AgentToolContext`, which also carries the parent `AgentRunContext`. If an agent tool is invoked without a
 parent context, the nested agent runs without inherited request metadata.

@@ -16,7 +16,7 @@
 
 package com.phonepe.sentinelai.workflow.engine.node.plugins;
 
-import com.phonepe.sentinelai.workflow.agent.sentinel.tools.executor.ToolExecutionContext;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.tools.context.ToolExecutionContext;
 import com.phonepe.sentinelai.workflow.engine.node.models.NodeExecutionContext;
 
 /**
@@ -34,13 +34,13 @@ import com.phonepe.sentinelai.workflow.engine.node.models.NodeExecutionContext;
 public abstract class PluginExecutor<C, R, T extends ToolExecutionContext> {
 
     /**
-     * Execute the plugin using an invocation-scoped tool context.
-     */
-    public abstract R execute(C config, T context);
-
-    /**
      * Execute the plugin by deriving the required input from the node execution context. Used by node
      * executors that have full workflow execution state available.
      */
     public abstract R execute(C config, NodeExecutionContext context);
+
+    /**
+     * Execute the plugin using an invocation-scoped tool context.
+     */
+    public abstract R execute(C config, T context);
 }

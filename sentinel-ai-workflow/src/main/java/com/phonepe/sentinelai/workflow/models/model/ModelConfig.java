@@ -17,7 +17,6 @@
 package com.phonepe.sentinelai.workflow.models.model;
 
 import com.phonepe.sentinelai.models.ModelOptions;
-
 import com.phonepe.sentinelai.workflow.models.node.OutputGenerationMode;
 
 import jakarta.validation.Valid;

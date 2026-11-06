@@ -62,10 +62,10 @@ public abstract class Registry<K, V> {
         this(notFoundErrorType, notFoundMessageFactory);
         registry.putAll(values.stream()
                 .collect(Collectors.toMap(keyExtractor, Function.identity())));
-        log.info("Registered {} entries in {}: {}",
-                 registry.size(),
-                 getClass().getSimpleName(),
-                 registry.keySet());
+        log.debug("Registered {} entries in {}: {}",
+                  registry.size(),
+                  getClass().getSimpleName(),
+                  registry.keySet());
     }
 
     /**
@@ -78,6 +78,13 @@ public abstract class Registry<K, V> {
                        final Function<K, String> notFoundMessageFactory) {
         this.notFoundErrorType = notFoundErrorType;
         this.notFoundMessageFactory = notFoundMessageFactory;
+    }
+
+    /**
+     * Remove all registered values.
+     */
+    public void clear() {
+        registry.clear();
     }
 
     /**
@@ -113,13 +120,6 @@ public abstract class Registry<K, V> {
      */
     public void register(final K key, final V value) {
         registry.put(key, value);
-    }
-
-    /**
-     * Remove all registered values.
-     */
-    public void clear() {
-        registry.clear();
     }
 
     /**

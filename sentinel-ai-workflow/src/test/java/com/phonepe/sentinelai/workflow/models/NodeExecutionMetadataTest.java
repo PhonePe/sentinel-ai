@@ -16,13 +16,13 @@
 
 package com.phonepe.sentinelai.workflow.models;
 
+import org.junit.jupiter.api.Test;
+
 import com.phonepe.sentinelai.core.agentmessages.ReasoningContent;
 import com.phonepe.sentinelai.core.agentmessages.responses.Text;
 import com.phonepe.sentinelai.core.model.ModelUsageStats;
 import com.phonepe.sentinelai.core.utils.JsonUtils;
 import com.phonepe.sentinelai.workflow.engine.agent.model.WorkflowAgentError;
-
-import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
@@ -59,12 +59,12 @@ class NodeExecutionMetadataTest {
                                     NodeExecutionData.builder()
                                             .data(mapper.createObjectNode().put("answer", "approved"))
                                             .metadata(new AgentNodeExecutionMetadata(
-                                                                                         List.of(message),
-                                                                                         List.of(message),
-                                                                                         usage,
-                                                                                         WorkflowAgentError.error(
-                                                                                                                  "FAILED",
-                                                                                                                  "Review failed")))
+                                                                                     List.of(message),
+                                                                                     List.of(message),
+                                                                                     usage,
+                                                                                     WorkflowAgentError.error(
+                                                                                                              "FAILED",
+                                                                                                              "Review failed")))
                                             .build()))
                 .build();
 
@@ -72,8 +72,8 @@ class NodeExecutionMetadataTest {
         final var restored = mapper.readValue(serialized, WorkflowExecutionContext.class);
 
         final var metadata = assertInstanceOf(
-                                                AgentNodeExecutionMetadata.class,
-                                                restored.getNodeOutputs().get("review").metadata());
+                                              AgentNodeExecutionMetadata.class,
+                                              restored.getNodeOutputs().get("review").metadata());
         assertEquals(1, metadata.newMessages().size());
         final var restoredMessage = assertInstanceOf(Text.class, metadata.newMessages().get(0));
         assertEquals("response-123", restoredMessage.getResponseId());

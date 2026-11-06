@@ -25,10 +25,10 @@ import com.phonepe.sentinelai.core.agent.AgentRequestMetadata;
 import com.phonepe.sentinelai.core.agent.AgentRunContext;
 import com.phonepe.sentinelai.core.agent.Fact;
 import com.phonepe.sentinelai.core.agent.FactList;
-import com.phonepe.sentinelai.core.model.ModelUsageStats;
 import com.phonepe.sentinelai.core.agentmessages.AgentMessage;
+import com.phonepe.sentinelai.core.model.ModelUsageStats;
 import com.phonepe.sentinelai.core.utils.JsonUtils;
-import com.phonepe.sentinelai.workflow.agent.sentinel.tools.executor.AgentToolContext;
+import com.phonepe.sentinelai.workflow.agent.sentinelagent.tools.context.AgentToolContext;
 import com.phonepe.sentinelai.workflow.engine.agent.AgentFactory;
 import com.phonepe.sentinelai.workflow.engine.agent.WorkflowAgent;
 import com.phonepe.sentinelai.workflow.engine.agent.model.WorkflowAgentInput;
@@ -54,6 +54,37 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class AgentPluginExecutorTest {
+
+    @Test
+    void shouldExecuteToolAgentWithoutMetadataWhenParentContextIsAbsent() {
+        final var mapper = JsonUtils.createMapper();
+        final var factory = mock(AgentFactory.class);
+        @SuppressWarnings("unchecked") final WorkflowAgent<JsonNode, JsonNode> agent = mock(WorkflowAgent.class);
+        when(factory.<JsonNode, JsonNode>createAgent(any())).thenReturn(agent);
+        when(agent.executeAsync(any())).thenReturn(CompletableFuture.completedFuture(WorkflowAgentOutput
+                .<JsonNode>builder()
+                .data(mapper.createObjectNode())
+                .build()));
+
+        final var input = mapper.createObjectNode().put("orderId", "order-1");
+        final var config = AgentPluginConfig.builder().id("fraud-agent").prompt("Check fraud").build();
+        final var toolContext = new AgentToolContext(
+                                                     AgentToolDefinition.builder()
+                                                             .id("fraud-check")
+                                                             .name("fraud_check")
+                                                             .description("Check fraud")
+                                                             .agentPluginConfig(config)
+                                                             .build(),
+                                                     input,
+                                                     null);
+        final var executor = new AgentPluginExecutor(factory, mock(TemplateResolverRegistry.class), mapper);
+        executor.execute(config, toolContext);
+
+        @SuppressWarnings("rawtypes") final var captor = ArgumentCaptor.forClass(WorkflowAgentInput.class);
+        org.mockito.Mockito.verify(agent).executeAsync(captor.capture());
+        assertSame(input, captor.getValue().request());
+        assertNull(captor.getValue().requestMetadata());
+    }
 
     @Test
     void shouldPropagateAgentContextWithNodeScopedSession() {
@@ -124,23 +155,26 @@ class AgentPluginExecutorTest {
                 .usageStats(usageStats)
                 .build();
         final var parentContext = new AgentRunContext<>(
-                "parent-run",
-                mapper.createObjectNode(),
-                metadata,
-                null,
-                List.of(),
-                usageStats,
-                null);
+                                                        "parent-run",
+                                                        mapper.createObjectNode(),
+                                                        metadata,
+                                                        null,
+                                                        List.of(),
+                                                        usageStats,
+                                                        null);
         final var config = AgentPluginConfig.builder().id("fraud-agent").prompt("Check fraud").build();
         final var toolContext = new AgentToolContext(
-                AgentToolDefinition.builder()
-                        .id("fraud-check")
-                        .name("fraud_check")
-                        .description("Check fraud")
-                        .agentPluginConfig(config)
-                        .build(),
-                mapper.createObjectNode().set("request", mapper.createObjectNode().put("orderId", "order-1")),
-                parentContext);
+                                                     AgentToolDefinition.builder()
+                                                             .id("fraud-check")
+                                                             .name("fraud_check")
+                                                             .description("Check fraud")
+                                                             .agentPluginConfig(config)
+                                                             .build(),
+                                                     mapper.createObjectNode().set("request",
+                                                                                   mapper.createObjectNode().put(
+                                                                                                                 "orderId",
+                                                                                                                 "order-1")),
+                                                     parentContext);
         final var executor = new AgentPluginExecutor(factory, mock(TemplateResolverRegistry.class), mapper);
         executor.execute(config, toolContext);
 
@@ -154,36 +188,5 @@ class AgentPluginExecutorTest {
         assertEquals(Map.of("tenant", "merchant-1"), captured.requestMetadata().getCustomParams());
         assertSame(usageStats, captured.requestMetadata().getUsageStats());
         assertNull(captured.requestMetadata().getRunId());
-    }
-
-    @Test
-    void shouldExecuteToolAgentWithoutMetadataWhenParentContextIsAbsent() {
-        final var mapper = JsonUtils.createMapper();
-        final var factory = mock(AgentFactory.class);
-        @SuppressWarnings("unchecked") final WorkflowAgent<JsonNode, JsonNode> agent = mock(WorkflowAgent.class);
-        when(factory.<JsonNode, JsonNode>createAgent(any())).thenReturn(agent);
-        when(agent.executeAsync(any())).thenReturn(CompletableFuture.completedFuture(WorkflowAgentOutput
-                .<JsonNode>builder()
-                .data(mapper.createObjectNode())
-                .build()));
-
-        final var input = mapper.createObjectNode().put("orderId", "order-1");
-        final var config = AgentPluginConfig.builder().id("fraud-agent").prompt("Check fraud").build();
-        final var toolContext = new AgentToolContext(
-                AgentToolDefinition.builder()
-                        .id("fraud-check")
-                        .name("fraud_check")
-                        .description("Check fraud")
-                        .agentPluginConfig(config)
-                        .build(),
-                input,
-                null);
-        final var executor = new AgentPluginExecutor(factory, mock(TemplateResolverRegistry.class), mapper);
-        executor.execute(config, toolContext);
-
-        @SuppressWarnings("rawtypes") final var captor = ArgumentCaptor.forClass(WorkflowAgentInput.class);
-        org.mockito.Mockito.verify(agent).executeAsync(captor.capture());
-        assertSame(input, captor.getValue().request());
-        assertNull(captor.getValue().requestMetadata());
     }
 }
