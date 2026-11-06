@@ -16,8 +16,8 @@
 
 package com.phonepe.sentinelai.workflow.models;
 
-import com.phonepe.sentinelai.core.agentmessages.AgentGenericMessage;
-import com.phonepe.sentinelai.core.agentmessages.requests.GenericText;
+import com.phonepe.sentinelai.core.agentmessages.ReasoningContent;
+import com.phonepe.sentinelai.core.agentmessages.responses.Text;
 import com.phonepe.sentinelai.core.model.ModelUsageStats;
 import com.phonepe.sentinelai.core.utils.JsonUtils;
 import com.phonepe.sentinelai.workflow.engine.agent.model.WorkflowAgentError;
@@ -35,15 +35,22 @@ class NodeExecutionMetadataTest {
     @Test
     void shouldRoundTripAgentNodeMetadata() throws Exception {
         final var mapper = JsonUtils.createMapper();
-        final var message = new GenericText(
-                                            "session",
-                                            "run",
-                                            AgentGenericMessage.Role.ASSISTANT,
-                                            "done");
         final var usage = new ModelUsageStats()
                 .incrementRequestTokens(10)
                 .incrementResponseTokens(5)
                 .incrementTotalTokens(15);
+        final var message = Text.builder()
+                .sessionId("session")
+                .runId("run")
+                .content("done")
+                .stats(usage)
+                .responseId("response-123")
+                .reasoning(ReasoningContent.builder()
+                        .content("reasoning")
+                        .wireFieldName("reasoning_content")
+                        .rawItem(mapper.createObjectNode().put("encrypted", "payload"))
+                        .build())
+                .build();
         final var context = WorkflowExecutionContext.builder()
                 .executionId("execution")
                 .status(ExecutionStatus.COMPLETED)
@@ -68,7 +75,11 @@ class NodeExecutionMetadataTest {
                                                 AgentNodeExecutionMetadata.class,
                                                 restored.getNodeOutputs().get("review").metadata());
         assertEquals(1, metadata.newMessages().size());
-        assertInstanceOf(GenericText.class, metadata.newMessages().get(0));
+        final var restoredMessage = assertInstanceOf(Text.class, metadata.newMessages().get(0));
+        assertEquals("response-123", restoredMessage.getResponseId());
+        assertEquals("reasoning", restoredMessage.getReasoning().getContent());
+        assertEquals("reasoning_content", restoredMessage.getReasoning().getWireFieldName());
+        assertEquals("payload", restoredMessage.getReasoning().getRawItem().get("encrypted").asText());
         assertEquals(15, metadata.usage().getTotalTokens());
         assertEquals("FAILED", metadata.error().errorType());
         assertEquals("Review failed", metadata.error().message());

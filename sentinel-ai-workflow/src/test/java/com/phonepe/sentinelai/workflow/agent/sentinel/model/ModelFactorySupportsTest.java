@@ -16,31 +16,36 @@
 
 package com.phonepe.sentinelai.workflow.agent.sentinel.model;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
 import org.junit.jupiter.api.Test;
 
-import com.phonepe.sentinelai.core.utils.JsonUtils;
-import com.phonepe.sentinelai.workflow.models.model.AzureModelSource;
+import com.phonepe.sentinelai.models.ConfiguredModel;
+import com.phonepe.sentinelai.workflow.errors.WorkflowErrorType;
+import com.phonepe.sentinelai.workflow.errors.WorkflowException;
+import com.phonepe.sentinelai.workflow.models.model.ModelSettings;
+import com.phonepe.sentinelai.workflow.models.model.AzureOpenAIModelSource;
 import com.phonepe.sentinelai.workflow.models.model.ModelConfig;
+import com.phonepe.sentinelai.workflow.models.model.ModelProtocol;
 import com.phonepe.sentinelai.workflow.models.model.OpenAIModelSource;
 
 import okhttp3.OkHttpClient;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ModelFactorySupportsTest {
 
-    private static final ObjectMapper MAPPER = JsonUtils.createMapper();
     private static final OkHttpClient CLIENT = new OkHttpClient();
 
-    private final AzureModelFactory azureFactory = new AzureModelFactory(CLIENT, MAPPER);
-    private final OpenAIModelFactory openAiFactory = new OpenAIModelFactory(CLIENT, MAPPER);
+    private final AzureOpenAIModelFactory azureOpenAIFactory = new AzureOpenAIModelFactory(CLIENT);
+    private final OpenAIModelFactory openAiFactory = new OpenAIModelFactory(CLIENT);
 
-    private static ModelConfig azureConfig() {
+    private static ModelConfig azureOpenAIConfig() {
         return ModelConfig.builder()
-                .source(AzureModelSource.builder()
+                .protocol(ModelProtocol.CHAT_COMPLETIONS)
+                .source(AzureOpenAIModelSource.builder()
                         .name("dep")
                         .apiKey("k")
                         .baseUrl("https://x.openai.azure.com")
@@ -51,6 +56,7 @@ class ModelFactorySupportsTest {
 
     private static ModelConfig openAiConfig() {
         return ModelConfig.builder()
+                .protocol(ModelProtocol.CHAT_COMPLETIONS)
                 .source(OpenAIModelSource.builder()
                         .name("gpt-4o")
                         .apiKey("k")
@@ -60,14 +66,29 @@ class ModelFactorySupportsTest {
     }
 
     @Test
-    void azureFactoryShouldSupportAzureSourceOnly() {
-        assertTrue(azureFactory.supports(azureConfig()));
-        assertFalse(azureFactory.supports(openAiConfig()));
+    void azureOpenAIFactoryShouldSupportAzureOpenAISourceOnly() {
+        assertTrue(azureOpenAIFactory.supports(azureOpenAIConfig()));
+        assertFalse(azureOpenAIFactory.supports(openAiConfig()));
     }
 
     @Test
     void openAiFactoryShouldSupportOpenAiSourceOnly() {
         assertTrue(openAiFactory.supports(openAiConfig()));
-        assertFalse(openAiFactory.supports(azureConfig()));
+        assertFalse(openAiFactory.supports(azureOpenAIConfig()));
+    }
+
+    @Test
+    void factoriesShouldCreateNativeModelsAndRejectUnsupportedAzureProtocol() {
+        assertInstanceOf(ConfiguredModel.class, openAiFactory.createModel(openAiConfig()));
+        assertInstanceOf(ConfiguredModel.class, azureOpenAIFactory.createModel(azureOpenAIConfig()));
+
+        final var azureResponsesConfig = ModelConfig.builder()
+                .source(azureOpenAIConfig().source())
+                .protocol(ModelProtocol.RESPONSES)
+                .settings(ModelSettings.builder().build())
+                .build();
+        final var exception = assertThrows(
+                WorkflowException.class, () -> azureOpenAIFactory.createModel(azureResponsesConfig));
+        assertEquals(WorkflowErrorType.INVALID_INPUT, exception.getErrorType());
     }
 }

@@ -16,6 +16,7 @@
 
 package com.phonepe.sentinelai.workflow.agent.sentinel;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.phonepe.sentinelai.configuredagents.ConfiguredAgent;
@@ -25,14 +26,17 @@ import com.phonepe.sentinelai.core.utils.JsonUtils;
 import com.phonepe.sentinelai.workflow.agent.sentinel.model.ModelFactoryRegistry;
 import com.phonepe.sentinelai.workflow.agent.sentinel.tools.factory.ToolBoxBuilder;
 import com.phonepe.sentinelai.workflow.models.model.ModelConfig;
+import com.phonepe.sentinelai.workflow.models.model.ModelProtocol;
 import com.phonepe.sentinelai.workflow.models.model.ModelSettings;
 import com.phonepe.sentinelai.workflow.models.model.OpenAIModelSource;
 import com.phonepe.sentinelai.workflow.models.plugin.AgentPluginConfig;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
@@ -40,28 +44,32 @@ import static org.mockito.Mockito.when;
 
 class SentinelAgentFactoryTest {
 
-    @Test
-    void shouldCreateExtensionsOnceForEachCachedAgent() {
-        final var modelFactoryRegistry = mock(ModelFactoryRegistry.class);
+    private final ModelFactoryRegistry modelFactoryRegistry = mock(ModelFactoryRegistry.class);
+    private final AtomicInteger extensionCount = new AtomicInteger();
+    private SentinelAgentFactory factory;
+    private AgentPluginConfig config;
+
+    @BeforeEach
+    void setUp() {
         when(modelFactoryRegistry.resolveModel(any(), isNull())).thenReturn(mock(Model.class));
-        final var extensionCount = new AtomicInteger();
         final SentinelAgentExtensionSupplier supplier = config -> {
             extensionCount.incrementAndGet();
-            @SuppressWarnings("unchecked") final AgentExtension<String, String, ConfiguredAgent.RootAgent> extension =
-                    mock(AgentExtension.class);
+            @SuppressWarnings("unchecked") final AgentExtension<String, String, ConfiguredAgent.RootAgent> extension = mock(AgentExtension.class);
             when(extension.name()).thenReturn("test-extension");
             return extension;
         };
-        final var factory = new SentinelAgentFactory(
-                                                     modelFactoryRegistry,
-                                                     mock(ToolBoxBuilder.class),
-                                                     JsonUtils.createMapper(),
-                                                     List.of(supplier));
-        final var config = AgentPluginConfig.builder()
+        factory = new SentinelAgentFactory(
+                                           modelFactoryRegistry,
+                                           mock(ToolBoxBuilder.class),
+                                           JsonUtils.createMapper(),
+                                           List.of(supplier));
+        config = AgentPluginConfig.builder()
                 .id("agent")
+                .version("1")
                 .description("Agent")
                 .prompt("Respond")
                 .modelConfiguration(ModelConfig.builder()
+                        .protocol(ModelProtocol.CHAT_COMPLETIONS)
                         .source(OpenAIModelSource.builder()
                                 .name("gpt-4o")
                                 .apiKey("test")
@@ -70,10 +78,78 @@ class SentinelAgentFactoryTest {
                         .settings(ModelSettings.builder().build())
                         .build())
                 .build();
+    }
 
+    @Test
+    void shouldBuildVersionedAgentOnlyOnceForConcurrentRequests() {
+        IntStream.range(0, 20).parallel().forEach(index -> factory.createAgent(config));
+
+        assertEquals(1, extensionCount.get());
+    }
+
+    @Test
+    void shouldEvictPreviousVersionAfterUnversionedCreation() {
+        factory.createAgent(config);
+        factory.createAgent(config.toBuilder().version(null).build());
+        factory.createAgent(config);
+
+        assertEquals(3, extensionCount.get());
+    }
+
+    @Test
+    void shouldKeepAgentIdsIndependentAndNeverAppendVersion() {
+        assertEquals("agent", factory.createAgent(config).getId());
+        assertEquals("other", factory.createAgent(config.toBuilder().id("other").build()).getId());
+        factory.createAgent(config);
+
+        assertEquals(2, extensionCount.get());
+    }
+
+    @Test
+    void shouldNotCacheFailedConstruction() {
+        when(modelFactoryRegistry.resolveModel(any(), isNull()))
+                .thenThrow(new IllegalStateException("Model unavailable"))
+                .thenReturn(mock(Model.class));
+
+        assertThrows(IllegalStateException.class, () -> factory.createAgent(config));
         factory.createAgent(config);
         factory.createAgent(config);
 
         assertEquals(1, extensionCount.get());
+    }
+
+    @Test
+    void shouldNotCacheUnversionedAgents() {
+        factory.createAgent(config.toBuilder().version(null).build());
+        factory.createAgent(config.toBuilder().version(null).build());
+
+        assertEquals(2, extensionCount.get());
+    }
+
+    @Test
+    void shouldNotCompareConfigurationWhenClientKeepsVersionUnchanged() {
+        factory.createAgent(config);
+        factory.createAgent(config.toBuilder().prompt("Updated prompt").description("Updated description").build());
+
+        assertEquals(1, extensionCount.get());
+    }
+
+    @Test
+    void shouldRebuildAfterCacheIsCleared() {
+        factory.createAgent(config);
+        factory.clearCaches();
+        factory.createAgent(config);
+
+        assertEquals(2, extensionCount.get());
+    }
+
+    @Test
+    void shouldReuseAgentForSameVersionAndRebuildWhenVersionChanges() {
+        factory.createAgent(config);
+        factory.createAgent(config);
+        assertEquals(1, extensionCount.get());
+
+        factory.createAgent(config.toBuilder().version("2").build());
+        assertEquals(2, extensionCount.get());
     }
 }

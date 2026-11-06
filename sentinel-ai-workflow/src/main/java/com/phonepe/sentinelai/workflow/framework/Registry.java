@@ -21,29 +21,29 @@ import com.phonepe.sentinelai.workflow.errors.WorkflowException;
 
 import lombok.extern.slf4j.Slf4j;
 
+import java.util.Collections;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Generic registry that indexes a set of values by an {@link Enum} key derived from each value.
+ * Generic registry that indexes values by keys derived from each value.
  *
- * <p>All concrete workflow registries share the same shape: they take a {@link Set} of values,
- * build a {@code Map} keyed by an enum extracted from each value, and fail with a
- * {@link WorkflowException} when a lookup misses. This base class captures that behaviour so the
- * concrete registries only need to declare their key type, key extractor and the error semantics
- * for a missing entry.</p>
+ * <p>Registries can be initialized from a set of values or populated dynamically. A missing lookup
+ * can be handled either with {@link #find(Object)} or by using {@link #get(Object)}, which raises a
+ * {@link WorkflowException}.</p>
  *
- * @param <K> the enum key type
+ * @param <K> the key type
  * @param <V> the value type stored in the registry
  */
 @Slf4j
-public abstract class Registry<K extends Enum<K>, V> {
+public abstract class Registry<K, V> {
 
-    private final Map<K, V> registry;
+    private final Map<K, V> registry = new ConcurrentHashMap<>();
 
     private final WorkflowErrorType notFoundErrorType;
 
@@ -59,14 +59,25 @@ public abstract class Registry<K extends Enum<K>, V> {
                        final Function<V, K> keyExtractor,
                        final WorkflowErrorType notFoundErrorType,
                        final Function<K, String> notFoundMessageFactory) {
-        this.registry = values.stream()
-                .collect(Collectors.toMap(keyExtractor, Function.identity()));
-        this.notFoundErrorType = notFoundErrorType;
-        this.notFoundMessageFactory = notFoundMessageFactory;
+        this(notFoundErrorType, notFoundMessageFactory);
+        registry.putAll(values.stream()
+                .collect(Collectors.toMap(keyExtractor, Function.identity())));
         log.info("Registered {} entries in {}: {}",
                  registry.size(),
                  getClass().getSimpleName(),
                  registry.keySet());
+    }
+
+    /**
+     * Create an empty registry for values that will be registered dynamically.
+     *
+     * @param notFoundErrorType      error type raised when a lookup misses
+     * @param notFoundMessageFactory builds the detail message for a missing key
+     */
+    protected Registry(final WorkflowErrorType notFoundErrorType,
+                       final Function<K, String> notFoundMessageFactory) {
+        this.notFoundErrorType = notFoundErrorType;
+        this.notFoundMessageFactory = notFoundMessageFactory;
     }
 
     /**
@@ -76,7 +87,7 @@ public abstract class Registry<K extends Enum<K>, V> {
      * @return an {@link Optional} containing the registered value, or empty if none is registered
      */
     public Optional<V> find(final K key) {
-        return Optional.ofNullable(registry.get(key));
+        return Optional.ofNullable(key == null ? null : registry.get(key));
     }
 
     /**
@@ -87,7 +98,7 @@ public abstract class Registry<K extends Enum<K>, V> {
      * @throws WorkflowException if no value is registered for the key
      */
     public V get(final K key) {
-        final var value = registry.get(key);
+        final var value = key == null ? null : registry.get(key);
         if (Objects.isNull(value)) {
             throw WorkflowException.raise(notFoundErrorType, notFoundMessageFactory.apply(key));
         }
@@ -95,9 +106,26 @@ public abstract class Registry<K extends Enum<K>, V> {
     }
 
     /**
+     * Register or replace a value for the given key.
+     *
+     * @param key   the key to register
+     * @param value the value to store
+     */
+    public void register(final K key, final V value) {
+        registry.put(key, value);
+    }
+
+    /**
+     * Remove all registered values.
+     */
+    public void clear() {
+        registry.clear();
+    }
+
+    /**
      * @return the set of keys that have a registered value
      */
     public Set<K> registeredKeys() {
-        return registry.keySet();
+        return Collections.unmodifiableSet(registry.keySet());
     }
 }

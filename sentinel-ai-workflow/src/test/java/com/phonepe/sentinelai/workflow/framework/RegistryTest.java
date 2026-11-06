@@ -22,6 +22,7 @@ import com.phonepe.sentinelai.workflow.errors.WorkflowErrorType;
 import com.phonepe.sentinelai.workflow.errors.WorkflowException;
 
 import java.util.Set;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -54,10 +55,53 @@ class RegistryTest {
     }
 
     @Test
+    void shouldExposeReadOnlyLiveKeySet() {
+        final var registry = new TestRegistry(Set.of());
+        final var keys = registry.registeredKeys();
+        registry.register(Key.A, new Value(Key.A, "alpha"));
+
+        assertEquals(Set.of(Key.A), keys);
+        assertThrows(UnsupportedOperationException.class, () -> keys.remove(Key.A));
+        registry.clear();
+        assertTrue(keys.isEmpty());
+    }
+
+    @Test
     void shouldExposeRegisteredKeys() {
         final var registry = registryWith(new Value(Key.A, "alpha"), new Value(Key.B, "beta"));
 
         assertEquals(Set.of(Key.A, Key.B), registry.registeredKeys());
+    }
+
+    @Test
+    void shouldPreserveOptionalAndThrowingNullLookupBehavior() {
+        final var registry = new TestRegistry(Set.of());
+
+        assertTrue(registry.find(null).isEmpty());
+        final var error = assertThrows(WorkflowException.class, () -> registry.get(null));
+        assertEquals(WorkflowErrorType.INTERNAL_ERROR, error.getErrorType());
+    }
+
+    @Test
+    void shouldRegisterReplaceAndClearValues() {
+        final var registry = new TestRegistry(Set.of());
+        final var original = new Value(Key.A, "original");
+        final var replacement = new Value(Key.A, "replacement");
+
+        registry.register(Key.A, original);
+        assertSame(original, registry.get(Key.A));
+
+        registry.register(Key.A, replacement);
+        assertSame(replacement, registry.get(Key.A));
+
+        registry.clear();
+        assertTrue(registry.registeredKeys().isEmpty());
+    }
+
+    @Test
+    void shouldRejectDuplicateKeysDuringInitialization() {
+        assertThrows(IllegalStateException.class,
+                     () -> registryWith(new Value(Key.A, "first"), new Value(Key.A, "second")));
     }
 
     @Test
@@ -82,6 +126,17 @@ class RegistryTest {
         final var registry = registryWith(a, new Value(Key.B, "beta"));
 
         assertSame(a, registry.get(Key.A));
+    }
+
+    @Test
+    void shouldSupportConcurrentRegistrationWithStringKeys() {
+        final var registry = new Registry<String, Integer>(WorkflowErrorType.INVALID_INPUT, key -> "missing: " + key) {
+        };
+
+        IntStream.range(0, 100).parallel().forEach(index -> registry.register("key-" + index, index));
+
+        assertEquals(100, registry.registeredKeys().size());
+        IntStream.range(0, 100).forEach(index -> assertEquals(index, registry.get("key-" + index)));
     }
 
     @Test

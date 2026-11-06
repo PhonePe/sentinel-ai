@@ -28,5 +28,5 @@ public enum ModelProvider {
     /**
      * Azure OpenAI Service
      */
-    AZURE
+    AZURE_OPENAI
 }

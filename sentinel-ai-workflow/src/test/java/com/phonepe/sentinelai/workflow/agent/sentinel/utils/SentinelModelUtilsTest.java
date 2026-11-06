@@ -38,6 +38,7 @@ class SentinelModelUtilsTest {
                 .seed(42)
                 .presencePenalty(0.1f)
                 .frequencyPenalty(0.2f)
+                .disableTools(true)
                 .build();
 
         final var sentinel = SentinelModelUtils.toSentinelModelSettings(workflowSettings);
@@ -48,6 +49,7 @@ class SentinelModelUtilsTest {
         assertEquals(Duration.ofSeconds(30), sentinel.getTimeout());
         assertEquals(true, sentinel.getParallelToolCalls());
         assertEquals(42, sentinel.getSeed());
+        assertEquals(true, sentinel.getDisableTools());
     }
 
     @Test

@@ -47,6 +47,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class AgentNodeExecutorTest {
@@ -84,8 +85,10 @@ class AgentNodeExecutorTest {
                 .config(config())
                 .build();
 
-        // Just verify execution succeeds with the description-fallback branch exercised.
         final var result = executor.execute(contextFor(node));
+        verify(pluginExecutor).execute(
+                                       eq(node.getConfig().toBuilder().description("node-level-desc").build()),
+                                       any(NodeExecutionContext.class));
         assertTrue(result.data().isObject());
     }
 

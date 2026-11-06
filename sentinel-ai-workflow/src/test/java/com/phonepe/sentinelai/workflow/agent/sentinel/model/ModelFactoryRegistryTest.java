@@ -22,6 +22,7 @@ import com.phonepe.sentinelai.core.model.Model;
 import com.phonepe.sentinelai.workflow.errors.WorkflowErrorType;
 import com.phonepe.sentinelai.workflow.errors.WorkflowException;
 import com.phonepe.sentinelai.workflow.models.model.ModelConfig;
+import com.phonepe.sentinelai.workflow.models.model.ModelProtocol;
 import com.phonepe.sentinelai.workflow.models.model.OpenAIModelSource;
 
 import java.util.Set;
@@ -37,6 +38,7 @@ class ModelFactoryRegistryTest {
 
     private static ModelConfig configWithSource(final String modelId) {
         return ModelConfig.builder()
+                .protocol(ModelProtocol.CHAT_COMPLETIONS)
                 .source(OpenAIModelSource.builder()
                         .modelId(modelId)
                         .name("gpt-4o")
@@ -47,7 +49,7 @@ class ModelFactoryRegistryTest {
     }
 
     @Test
-    void shouldCreateRuntimeModelViaSupportingFactory() {
+    void shouldCreateModelViaSupportingFactory() {
         final var created = mock(Model.class);
         final var factory = mock(WorkflowModelFactory.class);
         when(factory.supports(any())).thenReturn(true);
@@ -58,11 +60,39 @@ class ModelFactoryRegistryTest {
     }
 
     @Test
-    void shouldFallBackToDefaultWhenModelIdNotRegistered() {
+    void shouldFailWhenModelIdIsNotRegistered() {
         final var defaultModel = mock(Model.class);
         final var registry = new ModelFactoryRegistry(new ModelRegistry(), Set.of());
 
-        assertSame(defaultModel, registry.resolveModel(configWithSource("absent"), defaultModel));
+        final var exception = assertThrows(WorkflowException.class,
+                                           () -> registry.resolveModel(configWithSource("absent"), defaultModel));
+        assertEquals(WorkflowErrorType.INVALID_INPUT, exception.getErrorType());
+    }
+
+    @Test
+    void shouldFailWhenNoFactorySupportsConfig() {
+        final var defaultModel = mock(Model.class);
+        final var factory = mock(WorkflowModelFactory.class);
+        when(factory.supports(any())).thenReturn(false);
+        final var registry = new ModelFactoryRegistry(new ModelRegistry(), Set.of(factory));
+
+        final var exception = assertThrows(WorkflowException.class,
+                                           () -> registry.resolveModel(configWithSource(null), defaultModel));
+        assertEquals(WorkflowErrorType.INVALID_INPUT, exception.getErrorType());
+    }
+
+    @Test
+    void shouldPreserveWorkflowValidationFailureFromFactory() {
+        final var factory = mock(WorkflowModelFactory.class);
+        final var cause = WorkflowException.raise(WorkflowErrorType.INVALID_INPUT, "Unsupported protocol");
+        when(factory.supports(any())).thenReturn(true);
+        when(factory.createModel(any())).thenThrow(cause);
+        final var registry = new ModelFactoryRegistry(new ModelRegistry(), Set.of(factory));
+
+        final var error = assertThrows(WorkflowException.class,
+                                       () -> registry.resolveModel(configWithSource(null), null));
+
+        assertSame(cause, error);
     }
 
     @Test
@@ -85,16 +115,6 @@ class ModelFactoryRegistryTest {
     }
 
     @Test
-    void shouldReturnDefaultWhenNoFactorySupportsConfig() {
-        final var defaultModel = mock(Model.class);
-        final var factory = mock(WorkflowModelFactory.class);
-        when(factory.supports(any())).thenReturn(false);
-        final var registry = new ModelFactoryRegistry(new ModelRegistry(), Set.of(factory));
-
-        assertSame(defaultModel, registry.resolveModel(configWithSource(null), defaultModel));
-    }
-
-    @Test
     void shouldReturnDefaultWhenSourceNull() {
         final var defaultModel = mock(Model.class);
         final var registry = new ModelFactoryRegistry(new ModelRegistry(), Set.of());
@@ -112,5 +132,20 @@ class ModelFactoryRegistryTest {
         final var ex = assertThrows(WorkflowException.class,
                                     () -> registry.resolveModel(configWithSource(null), mock(Model.class)));
         assertEquals(WorkflowErrorType.INTERNAL_ERROR, ex.getErrorType());
+    }
+
+    @Test
+    void shouldWrapInvalidConfigurationWithOriginalCause() {
+        final var factory = mock(WorkflowModelFactory.class);
+        final var cause = new IllegalArgumentException("Invalid endpoint");
+        when(factory.supports(any())).thenReturn(true);
+        when(factory.createModel(any())).thenThrow(cause);
+        final var registry = new ModelFactoryRegistry(new ModelRegistry(), Set.of(factory));
+
+        final var error = assertThrows(WorkflowException.class,
+                                       () -> registry.resolveModel(configWithSource(null), null));
+
+        assertEquals(WorkflowErrorType.INVALID_INPUT, error.getErrorType());
+        assertSame(cause, error.getCause());
     }
 }

@@ -27,7 +27,7 @@ import lombok.experimental.SuperBuilder;
 
 /**
  * Abstract base class for model source configuration.
- * Different model providers (OpenAI, Azure) extend this with provider-specific configuration.
+ * Different model providers (OpenAI, Azure OpenAI) extend this with provider-specific configuration.
  */
 @Data
 @SuperBuilder
@@ -38,7 +38,7 @@ import lombok.experimental.SuperBuilder;
 )
 @JsonSubTypes({
         @JsonSubTypes.Type(value = OpenAIModelSource.class, name = "OPENAI"),
-        @JsonSubTypes.Type(value = AzureModelSource.class, name = "AZURE")
+        @JsonSubTypes.Type(value = AzureOpenAIModelSource.class, name = "AZURE_OPENAI")
 })
 public abstract class ModelSource {
     /**
@@ -51,7 +51,7 @@ public abstract class ModelSource {
     /**
      * Model name or deployment name
      * For OpenAI: model name (e.g., "gpt-4o")
-     * For Azure: deployment name
+     * For Azure OpenAI: deployment name
      */
     @NotBlank
     private String name;

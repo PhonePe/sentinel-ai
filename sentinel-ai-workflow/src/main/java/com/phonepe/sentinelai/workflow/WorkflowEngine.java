@@ -23,7 +23,7 @@ import com.phonepe.sentinelai.core.utils.JsonUtils;
 import com.phonepe.sentinelai.workflow.agent.sentinel.AgentFactoryHolder;
 import com.phonepe.sentinelai.workflow.agent.sentinel.SentinelAgentFactory;
 import com.phonepe.sentinelai.workflow.agent.sentinel.SentinelAgentExtensionSupplier;
-import com.phonepe.sentinelai.workflow.agent.sentinel.model.AzureModelFactory;
+import com.phonepe.sentinelai.workflow.agent.sentinel.model.AzureOpenAIModelFactory;
 import com.phonepe.sentinelai.workflow.agent.sentinel.model.ModelFactoryRegistry;
 import com.phonepe.sentinelai.workflow.agent.sentinel.model.ModelRegistry;
 import com.phonepe.sentinelai.workflow.agent.sentinel.model.OpenAIModelFactory;
@@ -315,9 +315,8 @@ public final class WorkflowEngine {
             // Share a single, timeout-configured client across all model factories.
             final var modelClient = resolveModelHttpClient();
             final var modelFactoryRegistry = new ModelFactoryRegistry(modelRegistry,
-                                                                      Set.of(new AzureModelFactory(modelClient, mapper),
-                                                                             new OpenAIModelFactory(modelClient,
-                                                                                                    mapper)));
+                                                                      Set.of(new AzureOpenAIModelFactory(modelClient),
+                                                                             new OpenAIModelFactory(modelClient)));
 
             return new SentinelAgentFactory(modelFactoryRegistry,
                                             toolBoxBuilder,

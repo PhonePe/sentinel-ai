@@ -21,7 +21,7 @@ import com.phonepe.sentinelai.workflow.models.model.ModelConfig;
 
 /**
  * Factory interface for creating models from workflow configuration.
- * Each provider (OpenAI, Azure, Anthropic) should implement this interface.
+ * Each provider integration (OpenAI, Azure OpenAI, Anthropic) should implement this interface.
  */
 public interface WorkflowModelFactory {
 

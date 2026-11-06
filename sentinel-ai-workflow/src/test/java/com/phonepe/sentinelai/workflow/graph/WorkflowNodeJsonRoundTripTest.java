@@ -24,8 +24,9 @@ import org.junit.jupiter.api.TestInstance;
 
 import com.phonepe.sentinelai.core.utils.JsonUtils;
 import com.phonepe.sentinelai.workflow.models.graph.WorkflowGraph;
-import com.phonepe.sentinelai.workflow.models.model.AzureModelSource;
+import com.phonepe.sentinelai.workflow.models.model.AzureOpenAIModelSource;
 import com.phonepe.sentinelai.workflow.models.model.ModelConfig;
+import com.phonepe.sentinelai.workflow.models.model.ModelProtocol;
 import com.phonepe.sentinelai.workflow.models.model.ModelSettings;
 import com.phonepe.sentinelai.workflow.models.node.AgentNode;
 import com.phonepe.sentinelai.workflow.models.node.HttpNode;
@@ -60,7 +61,7 @@ class WorkflowNodeJsonRoundTripTest {
 
         final var oldJson = "{\"type\":\"AGENT\",\"id\":\"agent-flat\",\"displayName\":\"Flat Agent\","
                 + "\"config\":{\"name\":\"Flat Agent\",\"description\":\"desc\",\"prompt\":\"p\","
-                + "\"modelConfiguration\":{\"provider\":\"AZURE\","
+                + "\"modelConfiguration\":{\"provider\":\"AZURE_OPENAI\","
                 + "\"modelName\":\"gpt-4\",\"temperature\":0.7}}}";
 
         final var deserialized = mapper.readValue(oldJson, WorkflowNode.class);
@@ -93,7 +94,7 @@ class WorkflowNodeJsonRoundTripTest {
     @Test
     void shouldRoundTripAgentNodeWithModelConfig() throws Exception {
 
-        final var source = AzureModelSource.builder()
+        final var source = AzureOpenAIModelSource.builder()
                 .name("gpt-4o")
                 .apiKey("sk-test")
                 .baseUrl("https://my.openai.azure.com")
@@ -104,9 +105,14 @@ class WorkflowNodeJsonRoundTripTest {
                 .build();
         final var config = AgentPluginConfig.builder()
                 .id("cfg-001")
+                .version("revision-2")
                 .description("Does something useful")
                 .prompt("You are helpful.")
-                .modelConfiguration(ModelConfig.builder().source(source).settings(settings).build())
+                .modelConfiguration(ModelConfig.builder()
+                        .source(source)
+                        .protocol(ModelProtocol.CHAT_COMPLETIONS)
+                        .settings(settings)
+                        .build())
                 .build();
         final var agentNode = AgentNode.builder()
                 .id("agent-1")
@@ -123,8 +129,13 @@ class WorkflowNodeJsonRoundTripTest {
         assertEquals("AI Agent 1", deserialized.getDisplayName());
 
         final var deserConfig = ((AgentNode) deserialized).getConfig();
+        assertEquals("revision-2", deserConfig.version());
+        assertEquals("cfg-001", deserConfig.id());
+        assertEquals(config.prompt(), deserConfig.prompt());
         assertNotNull(deserConfig.modelConfiguration());
-        assertInstanceOf(AzureModelSource.class, deserConfig.modelConfiguration().source());
+        assertEquals(ModelProtocol.CHAT_COMPLETIONS, deserConfig.modelConfiguration().protocol());
+        assertEquals(settings, deserConfig.modelConfiguration().settings());
+        assertInstanceOf(AzureOpenAIModelSource.class, deserConfig.modelConfiguration().source());
     }
 
     @Test

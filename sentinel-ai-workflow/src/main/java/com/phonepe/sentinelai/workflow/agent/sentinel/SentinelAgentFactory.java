@@ -51,7 +51,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@code null} (inline agents embedded in tool definitions) a random UUID string is generated
  * so that the returned {@link WorkflowAgent#getId()} contract is always satisfied.</p>
  *
- * <p>Internal Sentinel agents are cached by id string to avoid redundant construction.</p>
+ * <p>Internal Sentinel agents are cached by id and client-managed version to avoid redundant
+ * construction while allowing updated plugin configuration to take effect. Configurations without a
+ * version are not cached.</p>
  */
 @Slf4j
 public class SentinelAgentFactory implements AgentFactory {
@@ -60,15 +62,17 @@ public class SentinelAgentFactory implements AgentFactory {
     private static final String AGENT_WRAPPED_LOG = "Successfully wrapped Sentinel agent id={}";
     private static final String CLEAR_CACHE_LOG = "Cleared Sentinel agent caches";
     private static final String TOOLBOXES_LOG = "Building toolboxes for agent id={} from {} capabilities";
+
     private final ModelFactoryRegistry modelFactoryRegistry;
     private final ToolBoxBuilder toolBoxBuilder;
     private final ObjectMapper mapper;
+
     private final List<SentinelAgentExtensionSupplier> extensionSuppliers;
 
     /**
-     * Cache keyed by agent id to avoid rebuilding unchanged ConfiguredAgent instances.
+     * Cache keyed by agent id; the cached version determines whether its ConfiguredAgent is reusable.
      */
-    private final Map<String, ConfiguredAgent> sentinelAgentCache = new ConcurrentHashMap<>();
+    private final Map<String, CachedAgent> sentinelAgentCache = new ConcurrentHashMap<>();
 
     public SentinelAgentFactory(final ModelFactoryRegistry modelFactoryRegistry,
                                 final ToolBoxBuilder toolBoxBuilder,
@@ -139,9 +143,10 @@ public class SentinelAgentFactory implements AgentFactory {
                                                final ModelConfig modelConfig,
                                                final AgentPluginConfig pluginConfig) {
 
-        final var cached = sentinelAgentCache.get(id);
-        if (!Objects.isNull(cached)) {
-            return cached;
+        final var version = pluginConfig.version();
+        final var cached = version == null ? null : sentinelAgentCache.get(id);
+        if (cached != null && cached.version().equals(version)) {
+            return cached.agent();
         }
 
         final var model = modelFactoryRegistry.resolveModel(modelConfig, null);
@@ -181,14 +186,17 @@ public class SentinelAgentFactory implements AgentFactory {
                 .modelConfiguration(convertModelConfiguration(modelConfig))
                 .build();
 
-        final var sentinelAgent = new ConfiguredAgent(
-                                                      agentConfiguration,
+        final var sentinelAgent = new ConfiguredAgent(agentConfiguration,
                                                       extensions,
                                                       composingToolBox,
-                                                      agentSetup
-        );
+                                                      agentSetup);
 
-        sentinelAgentCache.put(id, sentinelAgent);
+        if (version == null) {
+            sentinelAgentCache.remove(id);
+        }
+        else {
+            sentinelAgentCache.put(id, new CachedAgent(version, sentinelAgent));
+        }
         return sentinelAgent;
     }
 
@@ -215,5 +223,8 @@ public class SentinelAgentFactory implements AgentFactory {
                     .outputGenerationMode()));
         }
         return builder.build();
+    }
+
+    private record CachedAgent(String version, ConfiguredAgent agent) {
     }
 }

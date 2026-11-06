@@ -6,7 +6,7 @@
     <parent>
         <groupId>com.phonepe.sentinel-ai</groupId>
         <artifactId>sentinel-ai</artifactId>
-        <version>1.1.1-wf-alpha8-SNAPSHOT</version>
+        <version>2.0.0-wf-SNAPSHOT</version>
     </parent>
 
     <artifactId>sentinel-ai-session</artifactId>

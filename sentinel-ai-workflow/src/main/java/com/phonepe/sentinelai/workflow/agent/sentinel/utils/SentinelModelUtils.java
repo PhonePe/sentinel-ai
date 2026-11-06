@@ -28,7 +28,7 @@ public class SentinelModelUtils {
      * One-to-one transformation from workflow ModelSettings to Sentinel ModelSettings
      */
     public ModelSettings toSentinelModelSettings(
-                                                 final com.phonepe.sentinelai.workflow.models.model.ModelSettings workflowSettings) {
+            final com.phonepe.sentinelai.workflow.models.model.ModelSettings workflowSettings) {
         return com.phonepe.sentinelai.core.model.ModelSettings.builder()
                 .maxTokens(workflowSettings.maxTokens())
                 .temperature(workflowSettings.temperature())
@@ -39,6 +39,7 @@ public class SentinelModelUtils {
                 .presencePenalty(workflowSettings.presencePenalty())
                 .frequencyPenalty(workflowSettings.frequencyPenalty())
                 .logitBias(workflowSettings.logitBias())
+                .disableTools(workflowSettings.disableTools())
                 .build();
     }
 

@@ -16,50 +16,51 @@
 
 package com.phonepe.sentinelai.workflow.agent.sentinel.model;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-
-import io.github.sashirestela.cleverclient.client.OkHttpClientAdapter;
-import io.github.sashirestela.openai.SimpleOpenAI;
-
 import com.phonepe.sentinelai.core.model.Model;
-import com.phonepe.sentinelai.models.SimpleOpenAIModel;
-import com.phonepe.sentinelai.models.SimpleOpenAIModelOptions;
+import com.phonepe.sentinelai.models.ConfiguredModel;
+import com.phonepe.sentinelai.models.ModelOptions;
+import com.phonepe.sentinelai.models.RequestRetryPolicy;
+import com.phonepe.sentinelai.models.provider.HeaderAuth;
+import com.phonepe.sentinelai.models.provider.Provider;
+import com.phonepe.sentinelai.workflow.errors.WorkflowErrorType;
+import com.phonepe.sentinelai.workflow.errors.WorkflowException;
 import com.phonepe.sentinelai.workflow.models.model.ModelConfig;
 import com.phonepe.sentinelai.workflow.models.model.OpenAIModelSource;
 
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import okhttp3.OkHttpClient;
 
 /**
- * Factory for creating OpenAI models
+ * Factory for creating OpenAI-compatible models using Sentinel AI's native wire protocols.
  */
-@Slf4j
-@RequiredArgsConstructor
-public class OpenAIModelFactory implements WorkflowModelFactory {
+public record OpenAIModelFactory(OkHttpClient httpClient) implements WorkflowModelFactory {
 
-    private final OkHttpClient httpClient;
-    private final ObjectMapper mapper;
+    private static final String UNSUPPORTED_PROTOCOL_MESSAGE =
+            "Only the native OpenAI wire protocol is supported for runtime OpenAI models";
 
     @Override
     public Model createModel(final ModelConfig modelConfig) {
-
         final var source = (OpenAIModelSource) modelConfig.source();
+        final var protocol = modelConfig.protocol();
+        if (protocol == null) {
+            throw WorkflowException.raise(WorkflowErrorType.INVALID_INPUT, UNSUPPORTED_PROTOCOL_MESSAGE);
+        }
+        final var wireProtocol = protocol.toWireProtocol();
 
-        final var openAIClient = SimpleOpenAI.builder()
-                .apiKey(source.getApiKey())
-                .baseUrl(source.getBaseUrl())
-                .objectMapper(mapper)
-                .clientAdapter(new OkHttpClientAdapter(httpClient))
+        return ConfiguredModel.builder()
+                .modelName(source.getName())
+                .provider(Provider.builder()
+                        .baseUrl(source.getBaseUrl())
+                        .endpointPrefix(source.getEndpointPrefix())
+                        .protocol(wireProtocol)
+                        .auth(HeaderAuth.bearer(source.getApiKey()))
+                        .build())
+                .protocol(wireProtocol)
+                .httpClient(httpClient)
+                .modelOptions(modelConfig.modelOptions() == null ? ModelOptions.DEFAULT : modelConfig.modelOptions())
+                .requestRetryPolicy(modelConfig.retryPolicy() == null
+                        ? RequestRetryPolicy.DEFAULT
+                        : modelConfig.retryPolicy().toRequestRetryPolicy())
                 .build();
-
-        return new SimpleOpenAIModel<>(source.getName(),
-                                       openAIClient,
-                                       mapper,
-                                       SimpleOpenAIModelOptions.builder()
-                                               .toolChoice(SimpleOpenAIModelOptions.ToolChoice.AUTO)
-                                               .build()
-        );
     }
 
     @Override

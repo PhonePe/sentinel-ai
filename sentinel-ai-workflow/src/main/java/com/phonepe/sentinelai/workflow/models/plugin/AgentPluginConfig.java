@@ -39,6 +39,7 @@ import java.util.List;
  * {@link com.phonepe.sentinelai.workflow.models.node.AgentNode}.
  *
  * @param id                 stable unique identifier used as the cache key (UUID set by the UI)
+ * @param version            optional client-managed cache version; update it whenever the plugin changes
  * @param prompt             system prompt for the agent
  * @param description        description of what the agent does (LLM context)
  * @param inputSchema        input schema for the agent (optional, defaults to String)
@@ -50,6 +51,7 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record AgentPluginConfig(
         @NotBlank String id,
+        String version,
         @NotBlank String prompt,
         String description,
         JsonNode inputSchema,

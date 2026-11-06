@@ -26,15 +26,15 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 /**
- * Azure OpenAI model source configuration.
+ * Azure OpenAI deployment configuration.
  */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
-@JsonTypeName("AZURE")
-public class AzureModelSource extends ModelSource {
+@JsonTypeName("AZURE_OPENAI")
+public class AzureOpenAIModelSource extends ModelSource {
     /**
      * Base URL for the Azure OpenAI resource
      * Format: "https://{resource}.openai.azure.com"
@@ -51,6 +51,6 @@ public class AzureModelSource extends ModelSource {
 
     @Override
     public ModelProvider getProvider() {
-        return ModelProvider.AZURE;
+        return ModelProvider.AZURE_OPENAI;
     }
 }

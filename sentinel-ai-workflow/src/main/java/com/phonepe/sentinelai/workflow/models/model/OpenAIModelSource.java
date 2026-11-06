@@ -41,6 +41,11 @@ public class OpenAIModelSource extends ModelSource {
     @NotBlank
     private String baseUrl;
 
+    /**
+     * Optional endpoint path prefix. Defaults to the protocol's standard prefix.
+     */
+    private String endpointPrefix;
+
     @Override
     public ModelProvider getProvider() {
         return ModelProvider.OPENAI;

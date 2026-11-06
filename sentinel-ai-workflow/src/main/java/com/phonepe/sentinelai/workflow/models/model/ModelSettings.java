@@ -40,6 +40,7 @@ import java.util.Map;
  * @param frequencyPenalty  penalty for adding new tokens to the output based on how many times they
  *                          have appeared in the output so far.
  * @param parallelToolCalls whether to call tools in parallel tool calls or not
+ * @param disableTools       disable tool execution for this model call
  */
 @Builder
 public record ModelSettings(
@@ -51,7 +52,8 @@ public record ModelSettings(
         Float temperature,
         Float presencePenalty,
         Float frequencyPenalty,
-        Boolean parallelToolCalls
+        Boolean parallelToolCalls,
+        Boolean disableTools
 ) {
 
 }

@@ -17,29 +17,31 @@
 package com.phonepe.sentinelai.workflow.agent.sentinel.model;
 
 import com.phonepe.sentinelai.core.model.Model;
+import com.phonepe.sentinelai.workflow.errors.WorkflowErrorType;
+import com.phonepe.sentinelai.workflow.framework.Registry;
 
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.Collections;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Registry for pre-initialized models that can be referenced by ID.
  * Models are registered at startup and can be looked up by their unique ID.
  */
 @Slf4j
-public class ModelRegistry {
+public class ModelRegistry extends Registry<String, Model> {
 
-    private final Map<String, Model> models = new ConcurrentHashMap<>();
+    public ModelRegistry() {
+        super(WorkflowErrorType.INVALID_INPUT, modelId -> "No registered model found for ID: " + modelId);
+    }
 
     /**
      * Clear all registered models
      */
+    @Override
     public void clear() {
-        models.clear();
+        super.clear();
         log.info("Cleared all registered models");
     }
 
@@ -50,7 +52,7 @@ public class ModelRegistry {
      * @return Optional containing the model if found
      */
     public Optional<Model> getModel(final String modelId) {
-        return Optional.ofNullable(models.get(modelId));
+        return find(modelId);
     }
 
     /**
@@ -59,7 +61,7 @@ public class ModelRegistry {
      * @return Set of model IDs
      */
     public Set<String> getRegisteredModelIds() {
-        return Collections.unmodifiableSet(models.keySet());
+        return registeredKeys();
     }
 
     /**
@@ -69,7 +71,7 @@ public class ModelRegistry {
      * @return true if model exists
      */
     public boolean hasModel(final String modelId) {
-        return models.containsKey(modelId);
+        return find(modelId).isPresent();
     }
 
     /**
@@ -79,7 +81,7 @@ public class ModelRegistry {
      * @param model   The model instance
      */
     public void registerModel(final String modelId, final Model model) {
-        models.put(modelId, model);
+        register(modelId, model);
         log.info("Registered model: {}", modelId);
     }
 }
