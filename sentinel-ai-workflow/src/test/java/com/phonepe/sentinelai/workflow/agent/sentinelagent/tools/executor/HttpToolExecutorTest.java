@@ -16,7 +16,6 @@
 
 package com.phonepe.sentinelai.workflow.agent.sentinelagent.tools.executor;
 
-import com.phonepe.sentinelai.workflow.agent.sentinelagent.tools.executor.HttpToolExecutor;
 import org.junit.jupiter.api.Test;
 
 import com.phonepe.sentinelai.core.errors.ErrorType;

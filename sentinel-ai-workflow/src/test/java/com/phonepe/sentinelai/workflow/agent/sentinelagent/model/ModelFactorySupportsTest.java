@@ -16,8 +16,6 @@
 
 package com.phonepe.sentinelai.workflow.agent.sentinelagent.model;
 
-import com.phonepe.sentinelai.workflow.agent.sentinelagent.model.AzureOpenAIModelFactory;
-import com.phonepe.sentinelai.workflow.agent.sentinelagent.model.OpenAIModelFactory;
 import org.junit.jupiter.api.Test;
 
 import com.phonepe.sentinelai.models.ConfiguredModel;

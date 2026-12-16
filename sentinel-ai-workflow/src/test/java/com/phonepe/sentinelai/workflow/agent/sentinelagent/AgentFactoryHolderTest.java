@@ -16,7 +16,6 @@
 
 package com.phonepe.sentinelai.workflow.agent.sentinelagent;
 
-import com.phonepe.sentinelai.workflow.agent.sentinelagent.AgentFactoryHolder;
 import org.junit.jupiter.api.Test;
 
 import com.phonepe.sentinelai.workflow.engine.agent.AgentFactory;

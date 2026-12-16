@@ -16,7 +16,6 @@
 
 package com.phonepe.sentinelai.workflow.agent.sentinelagent.utils;
 
-import com.phonepe.sentinelai.workflow.agent.sentinelagent.utils.SentinelModelUtils;
 import org.junit.jupiter.api.Test;
 
 import com.phonepe.sentinelai.workflow.models.model.ModelConfig;

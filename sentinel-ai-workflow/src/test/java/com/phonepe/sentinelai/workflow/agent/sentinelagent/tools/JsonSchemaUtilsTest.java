@@ -18,7 +18,6 @@ package com.phonepe.sentinelai.workflow.agent.sentinelagent.tools;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import com.phonepe.sentinelai.workflow.agent.sentinelagent.tools.JsonSchemaUtils;
 import org.junit.jupiter.api.Test;
 
 import com.phonepe.sentinelai.core.utils.JsonUtils;

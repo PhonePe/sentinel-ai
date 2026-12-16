@@ -16,7 +16,6 @@
 
 package com.phonepe.sentinelai.workflow.agent.sentinelagent.model;
 
-import com.phonepe.sentinelai.workflow.agent.sentinelagent.model.AzureOpenAIChatCompletionsProtocol;
 import org.junit.jupiter.api.Test;
 
 import com.phonepe.sentinelai.core.model.OutputGenerationMode;

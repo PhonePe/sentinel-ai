@@ -17,9 +17,9 @@ flowchart LR
     Agent -->|rejected| End[Transform result]
 ```
 
-## Dependency
+## Dependencies
 
-Add the workflow module to your project. When using the Sentinel AI BOM, the version is managed for you.
+Import the [Sentinel AI BOM](index.md#add-the-required-dependencies), then add the workflow module:
 
 ```xml
 <dependency>
@@ -59,7 +59,8 @@ edge endpoints, and bounded back-edges are required. The hosting application is 
 
 ## Create and execute a graph
 
-The following graph transforms its input and passes the result to a second node.
+The following graph transforms its input and passes the result to a second node. The builder's `build()` method
+returns a `WorkflowGraphEngine`; use that engine to execute a graph or resume a paused execution.
 
 ```java
 final var mapper = JsonUtils.createMapper();
@@ -143,12 +144,8 @@ Only node business data is exposed here, not its execution metadata. Resume data
 
 ## Add an agent node
 
-An `AgentNode` combines an `AgentPluginConfig` with an optional input template:
-
-The Sentinel agent factory uses this configuration directly for agent identity, prompt, schemas, model,
-capabilities, cache version, and extension initialization.
-`SentinelModelUtils` centralizes conversion of workflow model configuration, settings, and output modes to
-their Sentinel AI equivalents.
+An `AgentNode` has two parts: `bodyTemplate` selects the data to send on this invocation, and
+`AgentPluginConfig` defines the agent's identity, prompt, schemas, model, and tools.
 
 ```java
 final var reviewer = AgentNode.builder()
@@ -372,7 +369,8 @@ Explicit `oldMessages` are forwarded to Sentinel alongside any history supplied 
 
 ### Session isolation
 
-Each agent node receives a derived session ID:
+When the caller supplies a nonblank session ID and the graph and node have IDs, the agent node receives a
+derived session ID:
 
 ```text
 <caller-session-id>:<workflow-template-id>:<node-id>
@@ -389,10 +387,10 @@ and usage tracking metadata. Its session ID is derived from the parent agent ses
 <parent-agent-session-id>:tool:<tool-id>
 ```
 
-Tool context types live in `com.phonepe.sentinelai.workflow.agent.sentinel.tools.context`, separate from executors.
-Each tool invocation receives its own `ToolExecutionContext` containing the parsed JSON input. Agent tools use the
-specialized `AgentToolContext`, which also carries the parent `AgentRunContext`. If an agent tool is invoked without a
-parent context, the nested agent runs without inherited request metadata.
+Tool context types live in `com.phonepe.sentinelai.workflow.agent.sentinelagent.tools.context`. All expose the
+tool ID and parsed JSON input. `AgentToolContext` and `CustomToolContext` also carry the invoking agent's
+`AgentRunContext`; `HttpToolContext` does not. Without a parent context, a nested agent runs without inherited
+request metadata.
 
 Agent node outputs include typed conversation and usage metadata separately from the node's business data:
 
