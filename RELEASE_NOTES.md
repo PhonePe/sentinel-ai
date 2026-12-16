@@ -2,6 +2,8 @@
 
 ## 2.0.0
 
+- Added [`sentinel-ai-workflow`](docs/docs/agent-graph.md) to the BOM. It lets applications run agents, HTTP calls,
+  transformations, and custom handlers as nodes in a directed graph.
 - Replaced the `sentinel-ai-models-simple-openai` module with `sentinel-ai-models`. The new module provides
   `ConfiguredModel`, a vendor-neutral model implementation for OpenAI API compatible endpoints (Chat Completions and
   Responses protocols) over OkHttp and Jackson. No third-party LLM client SDK is used.

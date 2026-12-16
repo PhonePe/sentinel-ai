@@ -97,6 +97,13 @@
                 <artifactId>sentinel-ai-storage-es</artifactId>
                 <version>${project.version}</version>
             </dependency>
+
+            <!-- workflow -->
+            <dependency>
+                <groupId>com.phonepe.sentinel-ai</groupId>
+                <artifactId>sentinel-ai-workflow</artifactId>
+                <version>${project.version}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 

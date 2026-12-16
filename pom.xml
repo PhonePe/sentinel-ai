@@ -94,6 +94,9 @@
         <module>sentinel-ai-evals</module>
         <module>sentinel-ai-instrumentation-otel</module>
 
+        <!-- workflow orchestration -->
+        <module>sentinel-ai-workflow</module>
+
         <!-- Working end-to-end examples -->
         <module>sentinel-ai-examples</module>
         <module>sentinel-ai-reporting</module>

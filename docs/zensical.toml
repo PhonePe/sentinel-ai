@@ -18,6 +18,7 @@ nav = [
       {"Configuration" = "agent-configuration.md"},
       {"Request Transformers" = "request-transformers.md"}
   ]},
+  {"Agent Graph" = "agent-graph.md"},
   {"Tools" = [
       {"Overview" = "tools.md"},
       {"Using MCP Servers" = "using-mcp-servers.md"},

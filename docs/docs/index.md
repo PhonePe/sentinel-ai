@@ -32,6 +32,7 @@ Sentinel AI libraries are published on maven central. Sentinel-ai is arranged as
 - `sentinel-ai-session`: Extension that can be used to store and update information about a conversation session. See [Messages and Sessions](messages-session.md).
 - `sentinel-ai-storage-es`: Elasticsearch based implementation for storage abstractions for agent memory, sessions etc.
 - `sentinel-ai-configured-agents`: Implementation for Agent Registry and Planner-Worker orchestration. See [Agent Registry](agent-registry.md).
+- `sentinel-ai-workflow`: Connect agents, HTTP calls, transformations, and custom handlers in a directed graph. See [Agent Graph](agent-graph.md).
 - `sentinel-ai-toolbox-remote-http`: Flexible toolbox for making declarative HTTP calls to remote services. See [Calling Remote Services](calling-remote-services.md).
 - `sentinel-ai-toolbox-mcp`: Support for Model Context Protocol (MCP) servers. See [Using MCP Servers](using-mcp-servers.md).
 - `sentinel-ai-filesystem`: Local file system based storage for memories and sessions.
